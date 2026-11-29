@@ -63,13 +63,10 @@ The same `dist/` folder can be uploaded to any static host, including GitHub Pag
 
 ## Sign in
 
-The portal opens through a role picker, not a password. Choose **Administrator**
-or **Stock operator** to preview either view. No credential is stored or checked.
-
-| Access | Preview as | Signed in as | Can do |
-| --- | --- | --- | --- |
-| Admin | `Administrator` | **Khushal Bhatia.1** | Full data access, plus lock or unlock any section |
-| ASO User | `Stock operator` | **ASO** | Full data access: add, edit, and delete products; receive, remove, and set counts; export CSV |
+| Access | Username | Password | Signed in as | Can do |
+| --- | --- | --- | --- | --- |
+| Admin | `aso.admin` | `Admin@2026` | **Khushal Bhatia.1** | Full data access, plus lock or unlock any section |
+| ASO User | `aso.user` | `Stock@2026` | **ASO** | Full data access: add, edit, and delete products; receive, remove, and set counts; export CSV |
 
 Both accounts can change inventory records. Only the administrator sees the **Lock section** control in the top bar. Signed-in users see their name, role, and **ASO Users** scope in the sidebar and account menu. Use **Sign out** in the account menu to end the session.
 

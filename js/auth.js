@@ -3,8 +3,8 @@
 /* ------------------------------------------------------------------ */
 /* ASO Users access                                                   */
 /*                                                                    */
-/* This is a demo role picker, not authentication. No password is stored */
-/* or checked anywhere in this file. Roles are listed in AUTH_ACCOUNTS. */
+/* This is a client-side access gate, not server-side authentication. */
+/* Credentials and permissions can be changed in AUTH_ACCOUNTS below. */
 /* ------------------------------------------------------------------ */
 
 const AUTH_STORAGE_KEY = "stockroom.auth.v1";
@@ -13,6 +13,7 @@ const LOGIN_DOCUMENT_TITLE = "Sign in · Stock Management System — ASO Invento
 const AUTH_ACCOUNTS = [
   {
     username: "aso.admin",
+    password: "Admin@2026",
     name: "Khushal Bhatia.1",
     role: "Administrator",
     initials: "KB",
@@ -21,6 +22,7 @@ const AUTH_ACCOUNTS = [
   },
   {
     username: "aso.user",
+    password: "Stock@2026",
     name: "ASO",
     role: "Stock operator",
     initials: "AS",
@@ -65,6 +67,11 @@ function clearSession() {
   } catch (error) {
     console.warn("Could not clear the sign-in session.", error);
   }
+}
+
+function authenticate(username, password) {
+  const account = findAccount(username);
+  return account && account.password === password ? account : null;
 }
 
 function canManageData() {
@@ -127,28 +134,49 @@ function completeSignIn(account) {
 
 function wireLogin() {
   const form = document.getElementById("login-form");
-  const role = document.getElementById("login-role");
-  if (!form || !role) return;
+  const username = document.getElementById("login-username");
+  const password = document.getElementById("login-password");
+  const passwordToggle = document.querySelector("[data-action='toggle-password']");
+  if (!form || !username || !password) return;
 
   document.title = LOGIN_DOCUMENT_TITLE;
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const account = findAccount(role.value);
+    const account = authenticate(username.value, password.value);
     if (!account) {
-      setLoginError("Choose a role to continue.");
+      setLoginError("Incorrect username or password. Please try again.");
+      username.setAttribute("aria-invalid", "true");
+      password.setAttribute("aria-invalid", "true");
+      password.value = "";
+      password.focus();
       return;
     }
     setLoginError("");
     const submit = form.querySelector("button[type='submit']");
     if (submit) {
       submit.disabled = true;
-      submit.textContent = "Opening…";
+      submit.textContent = "Signing in…";
     }
     completeSignIn(account);
   });
 
-  role.addEventListener("change", () => setLoginError(""));
+  [username, password].forEach((input) => {
+    input.addEventListener("input", () => {
+      setLoginError("");
+      username.removeAttribute("aria-invalid");
+      password.removeAttribute("aria-invalid");
+    });
+  });
+
+  passwordToggle?.addEventListener("click", () => {
+    const showing = password.type === "text";
+    password.type = showing ? "password" : "text";
+    passwordToggle.textContent = showing ? "Show" : "Hide";
+    passwordToggle.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+    passwordToggle.setAttribute("aria-pressed", String(!showing));
+    password.focus();
+  });
 }
 
 function initAuth() {
