@@ -1,174 +1,314 @@
-# Stock Management System
+# ASO Users — Stock Management System
 
-A self-contained inventory workspace for **ASO Users**, built with static HTML, CSS, and JavaScript. The runtime has no backend, framework, or network account. A small Vite-powered development server and a dependency-free production build make the same files deployable on Vercel.
+Production rebuild of the ASO Users stock management app for RSSB Foundation. The
+interface follows the original prototype, but runs on real URL routes, a real
+database, server-side sessions, and server-enforced permissions.
 
-## Open the portal
+- **Framework:** Next.js 16 (App Router, React 19, TypeScript)
+- **Database:** Prisma 6 with SQLite for local/single-server use; PostgreSQL-ready
+- **Auth:** username + password, Argon2id, database-backed sessions
+- **UI:** the prototype's responsive design, preserved and rebuilt as React components
 
-Recommended: double-click **`start.bat`**. It launches `index.html` in Chrome or Edge when either is installed, which avoids a broken default-browser association or a dead preview URL.
+## Requirements
 
-You can also double-click `index.html` directly, or open it in any modern browser.
+- Node.js 20.9 or newer (tested on Node 26)
+- npm 10 or newer
+- A writable location for the SQLite database, or a PostgreSQL 14+ server
 
-If you move or rename this folder, use `start.bat`; it always opens the copy beside it. A saved browser bookmark to an absolute file path will break when the folder moves.
+## Local setup
 
-The portal works fully offline. Archivo is self-hosted and embedded in `fonts.css` so it also loads from `file://` without CORS errors. Every stylesheet, script, icon, and image is local; the page makes no request to Google Fonts or any other service.
+1. Install dependencies:
 
-## If the browser shows an error or a Retry button
+   ```bash
+   npm install
+   ```
 
-1. Close the broken tab.
-2. Run `start.bat` again. Do not reopen an old `http://localhost/...` or preview link; this project does not need a local server.
-3. If the sign-in screen reappears after you submit valid credentials, the browser is blocking `sessionStorage`. This build keeps the session in memory so the portal still opens. You may need to sign in again after a refresh.
-4. In a private or hardened browser, allow local storage for the page if you want the session and inventory to persist between visits.
-5. If the address bar still shows an old folder name, the portal was moved. Delete the stale bookmark and run `start.bat` from this `stockroom` folder.
+2. Create the environment file from the example:
 
-## Develop and build
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-The app itself is plain static files. Node.js is only needed for the local development server and the deployable `dist/` build.
+   On macOS/Linux use `cp .env.example .env`. Then edit `.env` and set strong
+   seed passwords (8+ characters). These values are only used when seeding;
+   they are not read by the running app. The default accounts match the
+   original Stockroom sign-in: `aso.admin` and `aso.user`.
 
-Requirements: **Node.js `^20.19.0 || >=22.12.0`** (Node 22 LTS recommended; `.nvmrc` pins 22).
+3. Apply the database migration and seed the starter data:
+
+   ```bash
+   npm run db:deploy
+   npm run db:seed
+   ```
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Open <http://localhost:3000>. Signed-out visitors are redirected to
+   `/login`.
+
+The seed creates the suppliers, products, and movement history used by the
+starter dataset, plus the master data: 41 centres/sub-centres/points, 11
+catalogue items, 451 location requirement lines, 5 departments, and the
+six-document reference library. It also
+creates one ADMIN and one OPERATOR account using the usernames and passwords
+from `SEED_*` in `.env`. Change those credentials before using the app for real
+data, and remove the sample catalog if it does not belong in your deployment.
+
+### Resetting local data
 
 ```bash
-npm install
-npm run dev       # Vite dev server at http://localhost:5173
-npm run build     # validates the site and writes dist/
-npm run preview   # serves the built dist/ folder
+npm run db:reset   # drops, re-migrates, and re-seeds
 ```
 
-`npm run build`:
+Seeding deletes all sessions, so every signed-in browser is logged out.
 
-- Copies `index.html`, the stylesheets, `js/`, `assets/`, `manifest.json`, `robots.txt`, `favicon.ico`, and `start.bat` into `dist/`.
-- Resolves every stylesheet, script, icon, social image, and reference PDF referenced by the page.
-- Confirms the Document Master still has its six PDFs.
-- Fails if any copied file contains a machine-specific home or user path.
-- Prints the file count and total size when the build passes.
+## Scripts
 
-The production output is plain static HTML, so no server runtime is required. `npm run dev` and `npm run preview` are for local work only.
+| Script               | Purpose                                             |
+| -------------------- | --------------------------------------------------- |
+| `npm run dev`        | Development server with hot reload                  |
+| `npm run build`      | Production build                                    |
+| `npm run start`      | Start the production server (after `build`)         |
+| `npm run lint`       | ESLint                                              |
+| `npm run typecheck`  | TypeScript, no emit                                 |
+| `npm test`           | Unit tests (Node test runner via `tsx`)             |
+| `npm run docs:generate` | Rebuild the six reference PDFs in `private/documents` |
+| `npm run db:generate`| Regenerate the Prisma client                        |
+| `npm run db:migrate` | Create/apply a migration in development             |
+| `npm run db:deploy`  | Apply committed migrations (production)             |
+| `npm run db:seed`    | Reset and re-seed the database                      |
+| `npm run db:reset`   | Drop, re-migrate, and re-seed (development only)    |
 
-## Deploy to Vercel
+## Routes
 
-The repository is pre-configured for Vercel; importing it needs no dashboard changes:
+| Route                   | Access            | Description                                    |
+| ----------------------- | ----------------- | ---------------------------------------------- |
+| `/login`                | Public            | Sign-in form                                   |
+| `/`                     | Public redirect   | Sends signed-in users to `/overview`           |
+| `/overview`             | Any signed-in     | KPIs, 7-day stock flow, attention list, recent movements |
+| `/inventory`            | Any signed-in     | Search, filters, sorting, CSV export, product create/edit/delete |
+| `/movements`            | Any signed-in     | Movement history, filters, pagination, stock adjustments |
+| `/suppliers`            | Any signed-in     | Supplier cards, lead times, low-stock summaries |
+| `/departments`          | Any signed-in     | Department master grouped by how stock is used |
+| `/departments/[slug]`   | Any signed-in     | Department detail: assigned items, stock cover, short locations |
+| `/centres`              | Any signed-in     | Centre master: hierarchy, contact details, and stock status |
+| `/centres/[slug]`       | Any signed-in     | Centre detail: contacts, child locations, and item requirements |
+| `/items`                | Any signed-in     | Item master: catalogue costs and requirement coverage |
+| `/items/[slug]`         | Any signed-in     | Item detail: requirement and on-hand stock by location |
+| `/documents`            | Any signed-in     | Document Master: six read-only reference PDFs  |
+| `/documents/[file]`     | Any signed-in     | Streams one reference PDF from `private/documents` |
+| `/api/health`           | Public            | Database health probe (`200` / `503`)          |
+| `/api/catalog`          | Signed-in         | Product and supplier options for the UI (`401` otherwise) |
+| `/api/inventory/export` | Signed-in         | CSV export of the current inventory filters (`401` otherwise) |
 
-- **Framework preset:** Other (set explicitly by `vercel.json`)
-- **Install command:** `npm ci`
-- **Build command:** `npm run build`
-- **Output directory:** `dist`
-- **Environment variables:** none
+### Roles
 
-`vercel.json` also sets security headers, the manifest MIME type, and a one-day cache for `/assets`. Because every route is hash-based (`#/inventory`, `#/centres/...`), no SPA rewrite is required and deep links always load `index.html`.
+- **ADMIN** and **OPERATOR** — full data access: view, add, edit, and delete
+  products and catalogue items; edit centre contacts; receive and dispatch
+  stock; record physical counts; and export CSV. The administrator label is
+  retained for the inventory administrator account.
 
-The same `dist/` folder can be uploaded to any static host, including GitHub Pages, Netlify, Cloudflare Pages, or a normal web server. Keep `index.html` at the site root. If you serve it from a subpath instead of a domain root, all references are relative and continue to work.
+Permissions are enforced in the server action/route handler that performs the
+work, not only by hiding interface controls.
+
+## Architecture
+
+```text
+src/
+  app/
+    (workspace)/          authenticated pages and layout guard
+    actions/              server actions (auth, product CRUD, stock moves)
+    api/                  health, catalog, CSV export
+    documents/[file]/     signed-in PDF streaming route
+    login/                public sign-in page and form
+  components/             shared UI (sidebar, topbar, dialogs, tables)
+  lib/
+    auth/                 password hashing, sessions, rate limiting, current user
+    queries.ts            server-side inventory and movement data access
+    master-data.ts        read-only centre, item, and department views
+    master.ts             derived health, status, and coverage rules
+    validation.ts         Zod schemas shared by actions and URL parsing
+    products.ts, url.ts, format.ts, ...
+  proxy.ts                CSP nonce and security headers (not authorization)
+prisma/
+  schema.prisma           data model
+  migrations/             committed SQL migrations
+  seed.ts                 starter data and accounts
+private/
+  documents/              six reference PDFs served only to signed-in users
+scripts/
+  generate-reference-pdfs.ts  dependency-free PDF generator
+```
+
+- `/overview`, `/inventory`, `/movements`, `/suppliers`, `/departments`,
+  `/centres`, and `/items` (plus their detail pages) are real routes; there is
+  no hash navigation.
+- Authentication is checked in `src/app/(workspace)/layout.tsx` before any
+  protected page renders, and again in every server action and every API route
+  that reads or changes data. `src/proxy.ts` only adds a CSP nonce and security
+  headers.
+- Stock changes run in transactions. Dispatch and physical-count updates use
+  conditional `updateMany` writes so concurrent edits cannot drive stock
+  negative or overwrite a changed count.
+- Money is stored as integer cents (`costCents`, `priceCents`), including
+  catalogue item costs in the master data, and formatted in the UI.
+- Centre contact details are editable from the centre detail page; the
+  catalogue item and department master pages are read-only views over the
+  seeded requirement data. Status, coverage, shortfall, and health are derived
+  in `src/lib/master.ts` rather than stored as duplicate columns.
+- Document Master is a read-only library capped at six PDFs. Metadata lives in
+  the `Document` table and the files live in `private/documents`; the
+  `/documents/[file]` route checks the session, resolves the file name against
+  the database, and streams only a registered PDF. The metadata and the
+  generated files share `src/lib/reference-documents.ts` as their single list.
+- Movements keep a snapshot of product name, SKU, and unit, so history survives
+  product deletion. The product foreign key becomes `NULL` on delete.
+- Products and stock movements write audit entries (`AuditLog`) in the same
+  transaction as the change.
+
+## Security
+
+- **Passwords:** Argon2id (`m=19456`, `t=2`, `p=1`, 32-byte output), random
+  salt per hash. Plaintext passwords are never stored or logged.
+- **Sessions:** 32 random bytes in an `httpOnly`, `sameSite=lax` cookie; only a
+  SHA-256 hash of the token is stored in the database. Server expiry is 7 days
+  and rolls forward after an hour of activity. The browser cookie lasts 30 days
+  so activity can keep an otherwise valid session alive. Production cookies
+  are `secure` and require HTTPS.
+- **Login throttling:** 8 failed attempts per 15 minutes per IP + username and
+  32 per 15 minutes per IP. Unknown users still verify against a real dummy
+  Argon2 hash to reduce username enumeration through timing.
+- **Password changes:** require the current password, enforce 12+ characters
+  with at least one letter and one number, and revoke every other session for
+  that user.
+- **CSRF:** mutations use Next.js Server Actions, which accept POST only and
+  validate the request origin. API routes are read-only `GET` handlers.
+- **Input:** every action and route validates with Zod; SKUs are normalized;
+  filters fall back to safe defaults.
+- **Headers:** CSP with a per-request nonce and `strict-dynamic`, plus HSTS,
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a strict referrer
+  policy, Permissions Policy, COOP, and CORP. See `src/proxy.ts` and
+  `next.config.ts`.
+- **CSV export:** values starting with `=`, `+`, `-`, `@`, tab, or carriage
+  return are prefixed with an apostrophe to prevent spreadsheet formula
+  injection.
+- **Audit:** sign-in, sign-out, failed sign-in, password change, product
+  create/update/delete, stock receipt/dispatch/count are recorded with actor,
+  entity, IP, and timestamp.
+
+## Testing and verification
+
+```bash
+npm test           # 74 unit tests
+npm run typecheck
+npm run lint
+npm run build
+```
+
+The test suite covers stock status and rail math, product view mapping,
+validation schemas, URL filter parsing and link building, master-data health and
+coverage rules, and the fixed-window rate limiter plus Argon2id
+hashing/verification. End-to-end flows (login, redirects, CRUD, stock moves,
+CSV, master pages, mobile layout) were verified against the production build in
+a browser.
+
+## Production deployment
+
+1. Provision a host with Node.js 20.9+ and HTTPS termination (a reverse proxy
+   such as Nginx or Caddy, or a platform load balancer). The session cookie is
+   `secure` in production, so plain HTTP will not keep users signed in.
+
+2. Create `.env` with production values:
+
+   ```dotenv
+   DATABASE_URL="file:./prod.db"
+   SEED_ADMIN_USERNAME="..."
+   SEED_ADMIN_PASSWORD="..."
+   SEED_OPERATOR_USERNAME="..."
+   SEED_OPERATOR_PASSWORD="..."
+   ```
+
+   `SEED_*` values are only needed for seeding. Do not commit `.env`.
+
+3. Install, migrate, build, and start:
+
+   ```bash
+   npm ci
+   npm run db:deploy
+   npm run db:seed        # only when provisioning a new database
+   npm run build
+   npm run start
+   ```
+
+   `next start` listens on port 3000 by default; set `PORT`/`HOSTNAME` as
+   needed by your process manager. Keep `private/documents/` beside the app:
+   the PDF route reads those files at request time. If you deploy a standalone
+   build, copy that folder into the deployment as well.
+
+4. Keep the database file (`prisma/prod.db` or the path in `DATABASE_URL`) on
+   persistent storage and back it up regularly. With SQLite, run a single app
+   instance: it has one writer and is not suitable for horizontal scaling.
+
+5. Point the load balancer/proxy at `/api/health` for readiness checks. A
+   `503` means the database cannot be reached.
+
+6. Forward `X-Forwarded-For` from your trusted proxy if you rely on per-IP
+   throttling and audit IPs. The app reads the first address in that header.
+
+### Moving to PostgreSQL
+
+SQLite is the default for a single server. For multiple app instances or
+managed databases:
+
+1. Change the datasource provider in `prisma/schema.prisma` to `postgresql`.
+2. Set `DATABASE_URL` to your PostgreSQL connection string.
+3. Remove the SQLite migration and generate a PostgreSQL baseline migration:
+
+   ```bash
+   npx prisma migrate dev --name init_postgres
+   ```
+
+4. Run `npm run db:deploy` in each environment, then seed or import data.
+
+### Rate limiting in multi-instance deployments
+
+`src/lib/auth/rate-limit.ts` is an in-process fixed-window limiter. It is
+correct for a single Node instance, but each instance has its own memory. If
+you run more than one instance, replace it with a shared store (Redis, Upstash,
+or your platform's rate-limit service) while keeping the same
+`rateLimit`/`clearRateLimit` interface.
+
+### Session and audit retention
+
+Expired sessions are removed lazily on use. For long-running deployments,
+schedule a periodic cleanup:
+
+```sql
+DELETE FROM "Session" WHERE "expiresAt" < CURRENT_TIMESTAMP;
+```
+
+Audit rows are append-only from the application. Define a retention policy that
+matches your organization's requirements before pruning them.
+
+## Dependency maintenance
+
+Run `npm audit` and update dependencies regularly. The app pins Next.js,
+Prisma, and Argon2 packages; apply security patches through normal dependency
+updates and re-run the test, typecheck, and build steps above. Prisma CLI
+settings (schema path, migrations directory, seed command) live in
+`prisma.config.ts`, which also loads `.env` via `dotenv/config`. As of this
+writing, `npm audit` reports advisories in Prisma's CLI-only dependency tree
+(`deepmerge-ts`) and in ESLint's development dependency tree; the offered
+automatic fixes require breaking major upgrades, so schedule those
+deliberately rather than running `npm audit fix --force`. These packages are
+not loaded by the production server at runtime.
 
 ## Branding
 
-`assets/rssb.23.png` is the RSSB source mark. It is not displayed in the interface. The cream-white sidebar leads with the two-box sync mark above the product name and **Period : FY 2026-27**, separated from the Workspace navigation by a rule; the mobile header keeps a text wordmark. The same mark drives the sign-in card, favicon, and app icons. The sign-in card footer reads only **© 2026 Stock Management System**.
-
-## Sign in
-
-| Access | Username | Password | Signed in as | Can do |
-| --- | --- | --- | --- | --- |
-| Admin | `aso.admin` | `Admin@2026` | **Khushal Bhatia.1** | Full data access, plus lock or unlock any section |
-| ASO User | `aso.user` | `Stock@2026` | **ASO** | Full data access: add, edit, and delete products; receive, remove, and set counts; export CSV |
-
-Both accounts can change inventory records. Only the administrator sees the **Lock section** control in the top bar. Signed-in users see their name, role, and **ASO Users** scope in the sidebar and account menu. Use **Sign out** in the account menu to end the session.
-
-Sessions use browser `sessionStorage` when available. If storage is blocked, the signed-in session stays in memory for the current page. Inventory records use `localStorage` when available and fall back to memory, so the portal still works in private or restricted browsers.
-
-> **Security note:** this is a client-side access gate, not real authentication. The credentials and permissions live in `js/auth.js` and anyone with access to the source can bypass them. Do not use this gate to protect confidential data; a production deployment needs server-side authentication and authorization.
-
-To change accounts or access levels, edit `AUTH_ACCOUNTS` in `js/auth.js`.
-
-## What is included
-
-- **Overview** — inventory KPIs, seven-day unit flow, restock queue, recent movements, value by category, and a Satsang Place section showing stock coverage for every place.
-- **Inventory** — search, category/supplier/status filters, sortable columns, add/edit/delete products, CSV export, and responsive product cards.
-- **Movements** — filterable audit history for receipts, dispatches, and count corrections, with the signed-in user recorded as the actor.
-- **Suppliers** — contact details, lead times, stock exposure, and quick links to each supplier's products.
-- **Centre Master** — an Inventory Masters table with 41 deduplicated locations: 18 centres, 15 sub-centres, and 8 points. Every row shows the fixed **Area Name** (Faridabad); the Add/Edit Satsang Place dialog also shows it as a read-only field. Search by name, 4-digit badge code, parent, incharge, phone, or email; sort by centre, type, or parent; add a **Satsang Place** with the required incharge name, phone number, and email id from the centre dialog; edit or remove locations; and export the visible rows to CSV. Each row links through to the location's sub-centres, points, and item requirements.
-- **Item Master** — 11 ASO catalogue items with unit cost (INR), total requirement, and that item's required quantity in every location. Centre and item pages link to each other.
-- **Document Master** — a read-only library of six reference PDFs: the user guide, receiving, dispatch, and stock-count procedures, plus centre/item master and roles/audit references. Every PDF is local and opens in a new tab; the library is capped at six documents.
-- **Departments** — 5 groups that organise the catalogue by how stock is used: **Pandal** (bistra shed, ASO chairs, small stool), **ASO** (ASO chairs), **Canteen / Kitchen** (cup, plate, glass, spoon), **Security** (mobile tokens and security registers), and **Store** (paint buckets with paint). Open a department to see its items, stock cover, and the locations that need restocking. Items can belong to more than one department.
-- **Section locks** — an administrator can lock or unlock the section currently on screen from the top bar. While locked, adding, editing, and removing records is blocked, and a banner explains the state. Locks persist in this browser and are stored separately from inventory data.
-- **Stock controls** — receive, remove, or set a count; optional reference and note; over-removal is blocked.
-- **Quick find** — press `Ctrl+K` (`⌘K` on macOS) to search by product, SKU, or supplier.
-- **Appearance** — the administrator can switch between Light and Dark with the brass pull-cord lamp switch in the top bar or from the account menu, and that choice is remembered for the admin account in this browser. Every other ASO user stays in Light.
-- **Mobile layout** — eight-item bottom navigation and card-based inventory, movement, centre, item, and department lists.
-
-## Data and persistence
-
-The workspace starts with 19 inventory products, 28 stock movements, 5 suppliers, 41 deduplicated locations (18 centres, 15 sub-centres, and 8 points), 11 ASO catalogue items, 5 departments covering 13 item assignments, and 6 reference PDFs. Badge codes, location types, and parent links follow the supplied Faridabad centre list. Every location tracks all 11 items, so Centre Master and Item Master share 451 requirement lines. Requirement quantities are seeded per location, which is why the same item can need a different amount in each centre, sub-centre, or point. Seed dates are relative to the current day.
-
-Inventory records are saved in browser `localStorage` under `stockroom.state.v1`. Centre master edits are saved separately under `stockroom.centres.v1`, so adding, editing, or removing a location does not rewrite inventory or movement history. Area Name is fixed to Faridabad for every location and is never editable in the interface. Section locks are saved under `stockroom.locks.v1`, so clearing inventory or signing in as another user does not silently unlock a section. A lock applies to everyone in that browser until an administrator unlocks it.
-
-Because storage is browser-local, clearing site data or opening the file from a different path/browser creates a fresh initial state. **Export CSV** downloads the currently filtered products as `stock-management-inventory-YYYY-MM-DD.csv`.
-
-## Reference library
-
-`assets/documents/` holds the six one-page PDFs shown in Document Master. The card metadata lives in `REFERENCE_DOCUMENTS` in `js/core.js`; the file names there must match the PDFs in that folder. The library is read-only and capped at six documents, so there is no upload or delete control in the static build. Because the files sit beside `index.html`, every PDF opens offline and makes no network request. The build checks that all six files still exist.
-
-## SEO and sharing
-
-The page ships with:
-
-- A descriptive title and a concise meta description.
-- `index, follow` robots metadata and a permissive `robots.txt`.
-- Canonical, Open Graph, and Twitter/X card tags.
-- `WebApplication` JSON-LD structured data.
-- An SVG favicon, Apple touch icon, and a web app manifest with 192/512/maskable icons.
-- A 1200×630 social preview at `assets/og-cover.png`.
-
-`canonical` and `og:url` are relative (`./`) because the project has no deployment domain. When you publish it, replace them with the absolute `https://` URL and add a `sitemap.xml` containing that URL. If the portal should stay private, change the robots meta tag to `noindex, nofollow` and add `Disallow: /` to `robots.txt`.
-
-## Files
-
-```text
-stockroom/
-├── index.html          App shell, sign-in gate, SEO metadata, icon sprite, dialogs
-├── package.json        npm scripts and the Vite development dependency
-├── package-lock.json   Reproducible installs for Vercel and local development
-├── vercel.json         Static deploy settings, headers, manifest MIME type
-├── .nvmrc              Node 22 for local and Vercel builds
-├── .gitignore          Ignores node_modules, dist, and .vercel
-├── fonts.css           Embedded Archivo variable font (offline/file:// safe)
-├── styles.css          Tokens, sidebar, topbar, overview, section lock chrome
-├── views.css           Tables, masters, inventory, movements, dialogs, mobile
-├── login.css           Centered portrait sign-in card and brand mark
-├── start.bat           One-click launcher for the local portal
-├── manifest.json       Web app manifest and install icons
-├── robots.txt          Crawler policy
-├── favicon.ico         Legacy 32×32 browser icon
-├── scripts/
-│   └── build.mjs       Dependency-free static build and reference checks
-├── assets/
-│   ├── favicon.svg
-│   ├── apple-touch-icon.png
-│   ├── icon-192.png
-│   ├── icon-512.png
-│   ├── icon-maskable-512.png
-│   ├── og-cover.png    1200×630 social preview
-│   ├── rssb.23.png     RSSB source mark (not displayed in the UI)
-│   ├── documents/
-│   │   ├── stock-system-user-guide.pdf
-│   │   ├── receiving-stock-quick-reference.pdf
-│   │   ├── dispatch-issue-quick-reference.pdf
-│   │   ├── physical-stock-count-quick-reference.pdf
-│   │   ├── centre-item-master-reference.pdf
-│   │   └── roles-permissions-audit-reference.pdf
-│   └── fonts/
-│       ├── archivo-latin-var.woff2
-│       └── archivo-latin-ext-var.woff2
-├── js/
-│   ├── core.js         Seed data, centre/item masters, locks, state, routing
-│   ├── auth.js         Local accounts, session gate, permissions, user labels
-│   ├── views.js        Overview, inventory, centre, and item views
-│   ├── dialogs.js      Product, stock adjustment, confirm, quick-find dialogs
-│   └── app.js          Actions, lock toggle, export, notifications, event wiring
-├── .impeccable/
-│   └── review/         Desktop and mobile review screenshots
-├── dist/               Generated by npm run build (not checked in)
-└── README.md
-```
-
-## Notes
-
-- Currency is INR (₹). Values are displayed as stored and are not converted from another currency.
-- Dates and relative timestamps follow the machine's local time.
-- The app deliberately has no backend or server sync. Client-side sign-in is a demo access gate, not a security boundary.
+The interface and metadata keep the **ASO Users** and **RSSB Foundation**
+branding from the original application. All prototype-only demo surfaces and
+language have been removed.

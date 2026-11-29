@@ -1,0 +1,19 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Project-specific OpenCode settings for the Stockroom production app.
+  "instructions": ["AGENTS.md", "DEPLOY.md"],
+  "watcher": {
+    "ignore": [
+      "node_modules/**",
+      ".next/**",
+      "dist/**",
+      "public/stockroom/assets/**",
+      "tsconfig.tsbuildinfo"
+    ]
+  },
+  "permissions": [
+    // Keep the same allowances as the global config.
+    { "action": "read", "resource": "~/.config/opencode/get-shit-done/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/.config/opencode/get-shit-done/*", "effect": "allow" }
+  ]
+}

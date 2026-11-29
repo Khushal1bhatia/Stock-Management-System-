@@ -447,6 +447,13 @@ function centreLine(item, required, onHand) {
   };
 }
 
+function normalizeCentrePhone(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+}
+
 function buildCentre(name, index) {
   const meta = CENTRE_META[name] || { code: "", type: "Centre", parent: null };
   const random = seededRandom(centreSeed(name) ^ Math.imul(index + 1, 2654435761));
@@ -557,13 +564,15 @@ function saveCentreSnapshot() {
   }
 }
 
-let CENTRES = (loadCentreSnapshot() || CENTRE_NAMES.map(buildCentre)).map((centre) => ({
+const savedCentres = loadCentreSnapshot();
+let CENTRES = (savedCentres || CENTRE_NAMES.map(buildCentre)).map((centre) => ({
   ...centre,
   areaName: CENTRE_AREA_NAME,
   incharge: typeof centre.incharge === "string" ? centre.incharge : "",
-  inchargePhone: typeof centre.inchargePhone === "string" ? centre.inchargePhone : "",
+  inchargePhone: normalizeCentrePhone(centre.inchargePhone),
   gmail: typeof centre.gmail === "string" ? centre.gmail : ""
 }));
+if (savedCentres) saveCentreSnapshot();
 
 let CENTRE_CHILDREN = buildCentreChildrenMap();
 

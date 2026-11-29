@@ -597,8 +597,8 @@ function validateCentreForm(form) {
   if (!inchargePhone) {
     setFieldError(form, "inchargePhone", "Add the incharge phone number.");
     valid = false;
-  } else if (!/^[+()\d][\d\s\-().]{5,19}$/.test(inchargePhone)) {
-    setFieldError(form, "inchargePhone", "Enter a valid phone number.");
+  } else if (!/^\d{10}$/.test(inchargePhone)) {
+    setFieldError(form, "inchargePhone", "Enter a 10-digit mobile number (digits only).");
     valid = false;
   }
 

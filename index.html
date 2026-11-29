@@ -150,26 +150,22 @@
         <form id="login-form" class="login-form" novalidate>
           <div class="login-fields">
             <div class="login-field">
-              <label for="login-username">Username</label>
-              <input class="input" id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="login-error" required placeholder="Enter username" />
-            </div>
-            <div class="login-field">
-              <label for="login-password">Password</label>
-              <div class="login-password">
-                <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" aria-describedby="login-error" required placeholder="Enter password" />
-                <button class="login-show" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">Show</button>
-              </div>
+              <label for="login-role">Preview as</label>
+              <select class="input" id="login-role" name="role" aria-describedby="login-error">
+                <option value="aso.admin">Administrator</option>
+                <option value="aso.user">Stock operator</option>
+              </select>
             </div>
           </div>
           <p class="login-error" id="login-error" role="alert" hidden></p>
           <button class="btn btn--primary login-submit" type="submit">
-            Sign in
+            Continue
             <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
           </button>
         </form>
 
         <noscript>
-          <p class="login-noscript">JavaScript is required to sign in. Enable JavaScript in your browser, then reload this page.</p>
+          <p class="login-noscript">JavaScript is required to open the portal. Enable JavaScript in your browser, then reload this page.</p>
         </noscript>
 
         <footer class="login-foot">
@@ -487,8 +483,8 @@
         <input type="hidden" name="original" />
         <div class="form-grid">
           <div class="field field--full">
-            <label for="centre-name">Centre name</label>
-            <input class="input" id="centre-name" name="name" type="text" autocomplete="off" maxlength="60" required placeholder="e.g. Faridabad Central" />
+            <label for="centre-name">Satsang Place Name</label>
+            <input class="input" id="centre-name" name="name" type="text" autocomplete="off" maxlength="60" required placeholder="e.g. Sec-15A" />
             <span class="field-error" data-error-for="name"></span>
           </div>
           <div class="field field--full">
@@ -531,7 +527,7 @@
           </div>
           <div class="field">
             <label for="centre-phone">Incharge phone no.</label>
-            <input class="input" id="centre-phone" name="inchargePhone" type="tel" autocomplete="off" maxlength="20" required placeholder="e.g. +91 98765 43210" />
+            <input class="input" id="centre-phone" name="inchargePhone" type="tel" inputmode="numeric" pattern="\d{10}" autocomplete="off" maxlength="10" required placeholder="e.g. 9876543210" title="Enter a 10-digit mobile number." />
             <span class="field-error" data-error-for="inchargePhone"></span>
           </div>
           <div class="field">

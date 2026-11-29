@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Centre" ADD COLUMN "incharge" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Centre" ADD COLUMN "inchargePhone" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Centre" ADD COLUMN "gmail" TEXT NOT NULL DEFAULT '';
