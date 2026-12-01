@@ -1715,7 +1715,7 @@ function pageSubtitle() {
   if (ui.route === "users") {
     const accounts = listUsers();
     const centreLogins = accounts.filter((account) => account.role === "Centre").length;
-    return `${accounts.length} logins · ${centreLogins} centre logins · superadmin controls access`;
+    return `${accounts.length} logins · ${centreLogins} centre logins · admin controls access`;
   }
   if (ui.route === "documents") {
     const records = loadDocuments();

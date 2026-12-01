@@ -2126,12 +2126,12 @@ function usersFiltered() {
 
 function userRowMarkup(account) {
   const roleClass = USER_ROLE_CLASS[account.role] || "crud";
-  const protectedUser = account.role === "Superadmin";
-  const canTouch = canManageUsers() && (!protectedUser || isSuperadmin());
+  const canTouch = canManageUser(account);
+  const canDelete = canTouch && account.role !== "Superadmin" && currentUser.username !== account.username;
   const actions = canTouch
     ? `<button class="catalogue-row-btn" type="button" data-action="change-user-password" data-user="${esc(account.username)}">Change Password</button>
        <button class="catalogue-row-btn" type="button" data-action="edit-user" data-user="${esc(account.username)}">Edit</button>
-       ${protectedUser ? `<span class="user-protected">Protected</span>` : `<button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-user" data-user="${esc(account.username)}">Delete</button>`}`
+       ${canDelete ? `<button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-user" data-user="${esc(account.username)}">Delete</button>` : `<span class="user-protected">Protected</span>`}`
     : `<span class="user-protected">Protected</span>`;
   return `
     <tr data-user-row="${esc(account.username)}">
@@ -2214,7 +2214,7 @@ function renderUserRows() {
   if (count) count.innerHTML = `<b>${rows.length}</b> of ${all.length}`;
   if (foot) {
     const centreLogins = all.filter((account) => account.role === "Centre").length;
-    foot.innerHTML = `<b>${all.length}</b> logins · ${centreLogins} centre logins · ${all.filter((account) => account.role === "Superadmin").length} superadmin`;
+    foot.innerHTML = `<b>${all.length}</b> logins · ${centreLogins} centre logins · admin controls access`;
   }
 }
 

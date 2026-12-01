@@ -164,6 +164,18 @@ function canManageUsers() {
   return isAdministrator();
 }
 
+function isAdminAccount() {
+  return Boolean(currentUser && currentUser.role === "Admin");
+}
+
+/* Admin is protected from everyone. Superadmin is editable by admin only. */
+function canManageUser(account) {
+  if (!canManageUsers() || !account) return false;
+  if (account.role === "Admin") return false;
+  if (isAdminAccount()) return true;
+  return account.role !== "Superadmin";
+}
+
 function isCentreUser() {
   return Boolean(currentUser && currentUser.role === "Centre" && currentUser.centre);
 }
@@ -182,6 +194,7 @@ function createUser(payload) {
   if (!account.username || !account.name) return { error: "Login ID and name are required." };
   if (findAccount(account.username)) return { error: "That login ID already exists." };
   if (!USER_ROLES.includes(account.role) || account.role === "Superadmin") return { error: "Choose a valid role." };
+  if (account.role === "Admin" && !isAdminAccount()) return { error: "Only an admin can create another admin." };
   if (account.role === "Centre" && !account.centre) return { error: "Choose the centre this login can see." };
   userAccounts.push(account);
   saveUsers();
@@ -192,9 +205,11 @@ function updateUser(username, payload) {
   if (!canManageUsers()) return { error: "Only a superadmin or admin can change users." };
   const account = findAccount(username);
   if (!account) return { error: "That user no longer exists." };
-  if (account.role === "Superadmin" && !isSuperadmin()) return { error: "Only a superadmin can change a superadmin account." };
+  if (!canManageUser(account)) return { error: account.role === "Admin" ? "The admin account is protected from all changes." : "Only an admin can change the superadmin account." };
   const next = normaliseUser({ ...payload, username: account.username });
   if (!next.name) return { error: "Add the user's name." };
+  if (next.role === "Admin" && !isAdminAccount()) return { error: "Only an admin can make another admin." };
+  if (next.role === "Superadmin" && account.role !== "Superadmin") return { error: "Superadmin is reserved for the main superadmin account." };
   if (account.role === "Superadmin") next.role = "Superadmin";
   if (next.role === "Centre" && !next.centre) return { error: "Choose the centre this login can see." };
   if (!payload.password) next.password = account.password;
@@ -211,6 +226,7 @@ function deleteUser(username) {
   const account = findAccount(username);
   if (!account) return { error: "That user no longer exists." };
   if (!canManageUsers()) return { error: "Only a superadmin or admin can delete users." };
+  if (!canManageUser(account)) return { error: account.role === "Admin" ? "The admin account is protected from all changes." : "Only an admin can change the superadmin account." };
   if (account.role === "Superadmin") return { error: "Superadmin accounts are protected and cannot be deleted." };
   if (currentUser && currentUser.username === account.username) return { error: "You cannot delete your own login." };
   userAccounts = userAccounts.filter((entry) => entry.username !== account.username);
@@ -222,7 +238,7 @@ function changeUserPassword(username, password) {
   const account = findAccount(username);
   if (!account) return { error: "That user no longer exists." };
   if (!canManageUsers()) return { error: "Only a superadmin or admin can change passwords." };
-  if (account.role === "Superadmin" && !isSuperadmin()) return { error: "Only a superadmin can change a superadmin password." };
+  if (!canManageUser(account)) return { error: account.role === "Admin" ? "The admin account is protected from all changes." : "Only an admin can change the superadmin account." };
   if (String(password || "").length < 6) return { error: "Use at least 6 characters." };
   account.password = String(password);
   saveUsers();

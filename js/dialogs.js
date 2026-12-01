@@ -792,8 +792,14 @@ function openUserDialog(username = null) {
   if (!form || !dialog) return;
   const account = username ? findAccount(username) : null;
   if (username && !account) return;
-  if (account && account.role === "Superadmin" && !isSuperadmin()) {
-    showToast("Superadmin access required", "Only a superadmin can change a superadmin account.", "error");
+  if (account && !canManageUser(account)) {
+    showToast(
+      "Protected account",
+      account.role === "Admin"
+        ? "The admin account is protected from all changes."
+        : "Only an admin can change the superadmin account.",
+      "error"
+    );
     return;
   }
 
@@ -811,6 +817,8 @@ function openUserDialog(username = null) {
 
   const superadminOption = form.elements.role.querySelector("option[value='Superadmin']");
   if (superadminOption) superadminOption.disabled = !account || account.role !== "Superadmin";
+  const adminOption = form.elements.role.querySelector("option[value='Admin']");
+  if (adminOption) adminOption.disabled = !isAdminAccount();
   form.elements.role.disabled = Boolean(account && account.role === "Superadmin");
 
   document.getElementById("user-dialog-title").textContent = account ? "Edit user" : "Add user";
@@ -852,6 +860,9 @@ function validateUserForm(form) {
 
   if (!USER_ROLES.includes(role) || (!editing && role === "Superadmin")) {
     setFieldError(form, "role", "Choose a valid role.");
+    valid = false;
+  } else if (role === "Admin" && !isAdminAccount()) {
+    setFieldError(form, "role", "Only an admin can assign the admin role.");
     valid = false;
   }
 
@@ -909,8 +920,14 @@ function submitUserForm(event) {
 function openPasswordDialog(username) {
   const account = findAccount(username);
   if (!account) return;
-  if (!canManageUsers() || (account.role === "Superadmin" && !isSuperadmin())) {
-    showToast("Superadmin access required", "Only a superadmin can change a superadmin password.", "error");
+  if (!canManageUser(account)) {
+    showToast(
+      "Protected account",
+      account.role === "Admin"
+        ? "The admin account is protected from all changes."
+        : "Only an admin can change the superadmin password.",
+      "error"
+    );
     return;
   }
   const form = document.getElementById("password-form");
