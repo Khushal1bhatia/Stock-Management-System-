@@ -88,10 +88,10 @@
     }
   </script>
 
-  <link rel="stylesheet" href="fonts.css" />
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="views.css" />
-  <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="fonts.css?v=20261201b" />
+  <link rel="stylesheet" href="styles.css?v=20261201b" />
+  <link rel="stylesheet" href="views.css?v=20261201b" />
+  <link rel="stylesheet" href="login.css?v=20261201b" />
 </head>
 <body>
   <a class="skip-link" href="#app">Skip to content</a>
@@ -705,6 +705,40 @@
     </form>
   </dialog>
 
+  <!-- Change user password -->
+  <dialog id="password-dialog" class="dialog dialog--confirm" aria-labelledby="password-dialog-title">
+    <form id="password-form" class="dialog__card" novalidate>
+      <header class="dialog__head">
+        <div>
+          <h2 id="password-dialog-title">Change password</h2>
+          <p id="password-dialog-sub">Set a new password for this login.</p>
+        </div>
+        <button class="icon-btn icon-btn--small" type="button" data-action="close-dialog" aria-label="Close dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="dialog__body">
+        <input type="hidden" name="username" />
+        <div class="form-grid">
+          <div class="field field--full">
+            <label for="password-new">New password</label>
+            <input class="input" id="password-new" name="password" type="password" autocomplete="new-password" maxlength="80" required placeholder="At least 6 characters" />
+            <span class="field-error" data-error-for="password"></span>
+          </div>
+          <div class="field field--full">
+            <label for="password-confirm">Confirm password</label>
+            <input class="input" id="password-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="80" required placeholder="Repeat the new password" />
+            <span class="field-error" data-error-for="confirm"></span>
+          </div>
+        </div>
+      </div>
+      <footer class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-action="close-dialog">Cancel</button>
+        <button class="btn btn--primary" type="submit" id="password-submit">Change password</button>
+      </footer>
+    </form>
+  </dialog>
+
   <!-- Document master -->
   <dialog id="document-dialog" class="dialog" aria-labelledby="document-dialog-title">
     <form id="document-form" class="dialog__card" novalidate>
@@ -846,10 +880,10 @@
   <div class="row-menu" id="row-menu" role="menu" hidden></div>
   <div class="toast-stack" id="toast-stack" role="status" aria-live="polite" aria-atomic="false"></div>
 
-  <script src="js/core.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/views.js"></script>
-  <script src="js/dialogs.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/core.js?v=20261201b"></script>
+  <script src="js/auth.js?v=20261201b"></script>
+  <script src="js/views.js?v=20261201b"></script>
+  <script src="js/dialogs.js?v=20261201b"></script>
+  <script src="js/app.js?v=20261201b"></script>
 </body>
 </html>

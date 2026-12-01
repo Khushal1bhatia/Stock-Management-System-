@@ -1386,6 +1386,25 @@ tr.is-flash td { animation: row-flash 1600ms ease; }
 
 /* ---------- User Master ---------- */
 .user-table td { vertical-align: middle; }
+.user-scope-chip {
+  display: inline-flex; align-items: center;
+  padding: 7px 14px; border-radius: 999px;
+  background: #dfe7e1; color: #2f5d3a;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; white-space: nowrap;
+}
+html[data-theme="dark"] .user-scope-chip { background: #223328; color: #9fd3ae; }
+.catalogue-filter-chip {
+  display: inline-flex; align-items: center;
+  padding: 6px 12px; border: 1px solid #e6d3ab; border-radius: 7px;
+  background: #f7edd8; color: #7a5a1e;
+  font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+html[data-theme="dark"] .catalogue-filter-chip { background: #3a321d; border-color: #5e4a24; color: #e7c777; }
+.user-protected {
+  display: inline-flex; align-items: center;
+  padding: 4px 6px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
+}
 .user-you {
   margin-left: 6px; padding: 1px 6px;
   border: 1px solid var(--line); border-radius: 999px;

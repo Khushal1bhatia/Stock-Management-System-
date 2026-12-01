@@ -784,7 +784,7 @@ function syncUserDialogFields() {
 
 function openUserDialog(username = null) {
   if (!canManageUsers()) {
-    showToast("Superadmin access required", "Only the superadmin can create or change users.", "error");
+    showToast("Admin access required", "Only a superadmin or admin can create or change users.", "error");
     return;
   }
   const form = document.getElementById("user-form");
@@ -792,6 +792,10 @@ function openUserDialog(username = null) {
   if (!form || !dialog) return;
   const account = username ? findAccount(username) : null;
   if (username && !account) return;
+  if (account && account.role === "Superadmin" && !isSuperadmin()) {
+    showToast("Superadmin access required", "Only a superadmin can change a superadmin account.", "error");
+    return;
+  }
 
   form.reset();
   clearFormErrors(form);
@@ -872,7 +876,7 @@ function submitUserForm(event) {
   event.preventDefault();
   const form = event.currentTarget;
   if (!canManageUsers()) {
-    showToast("Superadmin access required", "Only the superadmin can create or change users.", "error");
+    showToast("Admin access required", "Only a superadmin or admin can create or change users.", "error");
     return;
   }
   if (!validateUserForm(form)) return;
@@ -896,6 +900,60 @@ function submitUserForm(event) {
   renderUserRows();
   renderChrome();
   showToast(editing ? "User updated" : "User added", `${result.user.username} · ${userRoleLabel(result.user.role)}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Change password dialog                                             */
+/* ------------------------------------------------------------------ */
+
+function openPasswordDialog(username) {
+  const account = findAccount(username);
+  if (!account) return;
+  if (!canManageUsers() || (account.role === "Superadmin" && !isSuperadmin())) {
+    showToast("Superadmin access required", "Only a superadmin can change a superadmin password.", "error");
+    return;
+  }
+  const form = document.getElementById("password-form");
+  const dialog = document.getElementById("password-dialog");
+  if (!form || !dialog) return;
+  form.reset();
+  clearFormErrors(form);
+  form.elements.username.value = account.username;
+  document.getElementById("password-dialog-sub").textContent = `Set a new password for ${account.username} (${userRoleLabel(account.role)}).`;
+  showDialog(dialog);
+  setTimeout(() => form.elements.password.focus(), 40);
+}
+
+function submitPasswordForm(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!canManageUsers()) {
+    showToast("Admin access required", "Only a superadmin or admin can change passwords.", "error");
+    return;
+  }
+  clearFormErrors(form);
+  const password = form.elements.password.value;
+  const confirm = form.elements.confirm.value;
+  let valid = true;
+  if (password.length < 6) {
+    setFieldError(form, "password", "Use at least 6 characters.");
+    valid = false;
+  }
+  if (confirm !== password) {
+    setFieldError(form, "confirm", "The passwords do not match.");
+    valid = false;
+  }
+  if (!valid) {
+    focusFirstError(form);
+    return;
+  }
+  const result = changeUserPassword(form.elements.username.value, password);
+  if (result.error) {
+    showToast("Could not change password", result.error, "error");
+    return;
+  }
+  closeDialog(document.getElementById("password-dialog"));
+  showToast("Password updated", result.user.username);
 }
 
 /* ------------------------------------------------------------------ */

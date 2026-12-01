@@ -2127,9 +2127,12 @@ function usersFiltered() {
 function userRowMarkup(account) {
   const roleClass = USER_ROLE_CLASS[account.role] || "crud";
   const protectedUser = account.role === "Superadmin";
-  const actions = canManageUsers()
-    ? `<button class="catalogue-row-btn" type="button" data-action="edit-user" data-user="${esc(account.username)}">Edit</button>${protectedUser ? "" : `<button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-user" data-user="${esc(account.username)}">Delete</button>`}`
-    : `<span class="foot-note">View only</span>`;
+  const canTouch = canManageUsers() && (!protectedUser || isSuperadmin());
+  const actions = canTouch
+    ? `<button class="catalogue-row-btn" type="button" data-action="change-user-password" data-user="${esc(account.username)}">Change Password</button>
+       <button class="catalogue-row-btn" type="button" data-action="edit-user" data-user="${esc(account.username)}">Edit</button>
+       ${protectedUser ? `<span class="user-protected">Protected</span>` : `<button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-user" data-user="${esc(account.username)}">Delete</button>`}`
+    : `<span class="user-protected">Protected</span>`;
   return `
     <tr data-user-row="${esc(account.username)}">
       <td>
@@ -2150,6 +2153,9 @@ function usersTemplate() {
          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add User
        </button>`
     : "";
+  const roleChip = currentUser
+    ? `<span class="user-scope-chip">${esc(userRoleLabel(currentUser.role))}</span>`
+    : "";
   return `
     <div class="view">
       <section class="masters-panel catalogue-panel" aria-label="User master">
@@ -2158,10 +2164,11 @@ function usersTemplate() {
             <h1 class="catalogue-title">User Master</h1>
             <p class="catalogue-sub">Create email IDs and passwords for read-only view and full-access CRUD accounts.</p>
           </div>
-          <div class="catalogue-head__actions">${addButton}</div>
+          <div class="catalogue-head__actions">${roleChip}${addButton}</div>
         </header>
 
         <div class="catalogue-toolbar">
+          <span class="catalogue-filter-chip">Users</span>
           <div class="text-input catalogue-search">
             <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
             <input class="input" id="user-search" type="search" placeholder="Search users by email, name, role or centre..." aria-label="Search users" value="${esc(ui.users.q)}" autocomplete="off" />

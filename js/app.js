@@ -18,7 +18,7 @@ const WRITE_ACTIONS = new Set([
   "add-centre", "edit-centre", "delete-centre",
   "add-document", "save-document-no", "upload-document-pdf", "delete-document",
   "add-catalogue-item", "edit-catalogue-item", "delete-catalogue-item",
-  "log-movement", "add-user", "edit-user", "delete-user"
+  "log-movement", "add-user", "edit-user", "delete-user", "change-user-password"
 ]);
 
 function applyPermissionChrome() {
@@ -746,6 +746,9 @@ function handleAction(element) {
     case "delete-user":
       confirmDeleteUser(element.dataset.user);
       break;
+    case "change-user-password":
+      openPasswordDialog(element.dataset.user);
+      break;
     case "add-catalogue-item":
       if (!itemCatalogueState.items) {
         loadItemCatalogue()
@@ -872,6 +875,14 @@ function wireDialogs() {
   ["input", "change"].forEach((eventName) => {
     userForm?.addEventListener(eventName, (event) => {
       if (event.target?.name) clearFieldError(userForm, event.target.name);
+    });
+  });
+
+  const passwordForm = document.getElementById("password-form");
+  passwordForm?.addEventListener("submit", submitPasswordForm);
+  ["input", "change"].forEach((eventName) => {
+    passwordForm?.addEventListener(eventName, (event) => {
+      if (event.target?.name) clearFieldError(passwordForm, event.target.name);
     });
   });
 

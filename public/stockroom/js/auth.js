@@ -161,7 +161,7 @@ function canViewUsers() {
 }
 
 function canManageUsers() {
-  return isSuperadmin();
+  return isAdministrator();
 }
 
 function isCentreUser() {
@@ -177,6 +177,7 @@ function actorName() {
 }
 
 function createUser(payload) {
+  if (!canManageUsers()) return { error: "Only a superadmin or admin can create users." };
   const account = normaliseUser(payload);
   if (!account.username || !account.name) return { error: "Login ID and name are required." };
   if (findAccount(account.username)) return { error: "That login ID already exists." };
@@ -188,8 +189,10 @@ function createUser(payload) {
 }
 
 function updateUser(username, payload) {
+  if (!canManageUsers()) return { error: "Only a superadmin or admin can change users." };
   const account = findAccount(username);
   if (!account) return { error: "That user no longer exists." };
+  if (account.role === "Superadmin" && !isSuperadmin()) return { error: "Only a superadmin can change a superadmin account." };
   const next = normaliseUser({ ...payload, username: account.username });
   if (!next.name) return { error: "Add the user's name." };
   if (account.role === "Superadmin") next.role = "Superadmin";
@@ -207,9 +210,21 @@ function updateUser(username, payload) {
 function deleteUser(username) {
   const account = findAccount(username);
   if (!account) return { error: "That user no longer exists." };
+  if (!canManageUsers()) return { error: "Only a superadmin or admin can delete users." };
   if (account.role === "Superadmin") return { error: "Superadmin accounts are protected and cannot be deleted." };
   if (currentUser && currentUser.username === account.username) return { error: "You cannot delete your own login." };
   userAccounts = userAccounts.filter((entry) => entry.username !== account.username);
+  saveUsers();
+  return { user: account };
+}
+
+function changeUserPassword(username, password) {
+  const account = findAccount(username);
+  if (!account) return { error: "That user no longer exists." };
+  if (!canManageUsers()) return { error: "Only a superadmin or admin can change passwords." };
+  if (account.role === "Superadmin" && !isSuperadmin()) return { error: "Only a superadmin can change a superadmin password." };
+  if (String(password || "").length < 6) return { error: "Use at least 6 characters." };
+  account.password = String(password);
   saveUsers();
   return { user: account };
 }
