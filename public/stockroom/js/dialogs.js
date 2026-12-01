@@ -767,6 +767,138 @@ function submitCatalogueForm(event) {
 }
 
 /* ------------------------------------------------------------------ */
+/* User dialog                                                        */
+/* ------------------------------------------------------------------ */
+
+function syncUserDialogFields() {
+  const form = document.getElementById("user-form");
+  if (!form) return;
+  const role = form.elements.role.value;
+  const editing = Boolean(form.elements.original.value);
+  form.elements.centre.disabled = role !== "Centre";
+  if (role !== "Centre" && !editing) form.elements.centre.value = "";
+  const viewerField = form.elements.canEdit.closest(".field");
+  if (viewerField) viewerField.hidden = role !== "ASO Viewer";
+  form.elements.password.placeholder = editing ? "Leave blank to keep current" : "At least 6 characters";
+}
+
+function openUserDialog(username = null) {
+  if (!canManageUsers()) {
+    showToast("Superadmin access required", "Only the superadmin can create or change users.", "error");
+    return;
+  }
+  const form = document.getElementById("user-form");
+  const dialog = document.getElementById("user-dialog");
+  if (!form || !dialog) return;
+  const account = username ? findAccount(username) : null;
+  if (username && !account) return;
+
+  form.reset();
+  clearFormErrors(form);
+  form.elements.centre.innerHTML = `<option value="">All centres</option>${[...CENTRE_NAMES].sort().map((centre) => `<option value="${esc(centre)}">${esc(centre)}</option>`).join("")}`;
+  form.elements.original.value = account ? account.username : "";
+  form.elements.username.value = account ? account.username : "";
+  form.elements.username.readOnly = Boolean(account);
+  form.elements.name.value = account ? account.name : "";
+  form.elements.role.value = account ? account.role : "CRUD";
+  form.elements.centre.value = account ? account.centre : "";
+  form.elements.password.value = "";
+  form.elements.canEdit.checked = account ? Boolean(account.canEdit) : false;
+
+  const superadminOption = form.elements.role.querySelector("option[value='Superadmin']");
+  if (superadminOption) superadminOption.disabled = !account || account.role !== "Superadmin";
+  form.elements.role.disabled = Boolean(account && account.role === "Superadmin");
+
+  document.getElementById("user-dialog-title").textContent = account ? "Edit user" : "Add user";
+  document.getElementById("user-dialog-sub").textContent = account
+    ? "Update this login. Leave the password blank to keep the current one."
+    : "Create a login and choose how much of the portal it can see or change.";
+  document.getElementById("user-submit").textContent = account ? "Save changes" : "Add user";
+
+  syncUserDialogFields();
+  showDialog(dialog);
+  setTimeout(() => form.elements[account ? "name" : "username"].focus(), 40);
+}
+
+function validateUserForm(form) {
+  clearFormErrors(form);
+  let valid = true;
+  const editing = Boolean(form.elements.original.value);
+  const username = form.elements.username.value.trim().toLowerCase();
+  const name = form.elements.name.value.trim();
+  const role = form.elements.role.value;
+  const centre = form.elements.centre.value;
+  const password = form.elements.password.value;
+
+  if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
+    setFieldError(form, "username", "Use 3–40 lowercase letters, numbers, dots, dashes or underscores.");
+    valid = false;
+  } else if (!editing && findAccount(username)) {
+    setFieldError(form, "username", "That login ID already exists.");
+    valid = false;
+  }
+
+  if (!name) {
+    setFieldError(form, "name", "Add the user's name.");
+    valid = false;
+  } else if (name.length > 80) {
+    setFieldError(form, "name", "Keep the name under 80 characters.");
+    valid = false;
+  }
+
+  if (!USER_ROLES.includes(role) || (!editing && role === "Superadmin")) {
+    setFieldError(form, "role", "Choose a valid role.");
+    valid = false;
+  }
+
+  if (role === "Centre" && !CENTRE_NAMES.includes(centre)) {
+    setFieldError(form, "centre", "Choose the centre this login can see.");
+    valid = false;
+  }
+
+  if (!editing && !password) {
+    setFieldError(form, "password", "Set a password for this login.");
+    valid = false;
+  } else if (password && password.length < 6) {
+    setFieldError(form, "password", "Use at least 6 characters.");
+    valid = false;
+  }
+
+  if (!valid) focusFirstError(form);
+  return valid;
+}
+
+function submitUserForm(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!canManageUsers()) {
+    showToast("Superadmin access required", "Only the superadmin can create or change users.", "error");
+    return;
+  }
+  if (!validateUserForm(form)) return;
+
+  const editing = Boolean(form.elements.original.value);
+  const payload = {
+    username: form.elements.username.value.trim().toLowerCase(),
+    name: form.elements.name.value.trim(),
+    role: form.elements.role.value,
+    centre: form.elements.centre.value,
+    password: form.elements.password.value,
+    canEdit: form.elements.canEdit.checked
+  };
+  const result = editing ? updateUser(form.elements.original.value, payload) : createUser(payload);
+  if (result.error) {
+    showToast("Could not save user", result.error, "error");
+    return;
+  }
+
+  closeDialog(document.getElementById("user-dialog"));
+  renderUserRows();
+  renderChrome();
+  showToast(editing ? "User updated" : "User added", `${result.user.username} · ${userRoleLabel(result.user.role)}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Document dialog                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -967,7 +1099,7 @@ function selectPaletteProduct(index) {
 }
 
 function openSearch() {
-  if (document.querySelector("dialog[open]")) return;
+  if (isCentreUser() || document.querySelector("dialog[open]")) return;
   const dialog = document.getElementById("search-dialog");
   const input = document.getElementById("palette-input");
   if (!dialog || !input) return;

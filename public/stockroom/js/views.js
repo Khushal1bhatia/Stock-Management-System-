@@ -2103,6 +2103,124 @@ function wireDocumentMasterPage() {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* User Master                                                        */
+/* ------------------------------------------------------------------ */
+
+const USER_ROLE_CLASS = {
+  Superadmin: "superadmin",
+  Admin: "admin",
+  CRUD: "crud",
+  "ASO Viewer": "viewer",
+  Centre: "centre"
+};
+
+function usersFiltered() {
+  const query = ui.users.q.trim().toLowerCase();
+  return listUsers().filter((account) => {
+    if (!query) return true;
+    return [account.username, account.name, userRoleLabel(account.role), account.centre || ""]
+      .join(" ").toLowerCase().includes(query);
+  });
+}
+
+function userRowMarkup(account) {
+  const roleClass = USER_ROLE_CLASS[account.role] || "crud";
+  const protectedUser = account.role === "Superadmin";
+  const actions = canManageUsers()
+    ? `<button class="catalogue-row-btn" type="button" data-action="edit-user" data-user="${esc(account.username)}">Edit</button>${protectedUser ? "" : `<button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-user" data-user="${esc(account.username)}">Delete</button>`}`
+    : `<span class="foot-note">View only</span>`;
+  return `
+    <tr data-user-row="${esc(account.username)}">
+      <td>
+        <span class="item-code">${esc(account.username)}</span>
+        ${currentUser && currentUser.username === account.username ? `<span class="user-you">You</span>` : ""}
+      </td>
+      <td><span class="catalogue-name" title="${esc(account.name)}">${esc(account.name)}</span></td>
+      <td><span class="user-role user-role--${roleClass}">${esc(userRoleLabel(account.role))}</span></td>
+      <td>${account.centre ? esc(account.centre) : `<span class="item-muted">-</span>`}</td>
+      <td class="masters-table__actions"><span class="catalogue-row-actions">${actions}</span></td>
+    </tr>`;
+}
+
+function usersTemplate() {
+  const total = listUsers().length;
+  const addButton = canManageUsers()
+    ? `<button class="btn btn--primary" type="button" data-action="add-user">
+         <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add User
+       </button>`
+    : "";
+  return `
+    <div class="view">
+      <section class="masters-panel catalogue-panel" aria-label="User master">
+        <header class="catalogue-head">
+          <div class="catalogue-head__text">
+            <h1 class="catalogue-title">User Master</h1>
+            <p class="catalogue-sub">Create email IDs and passwords for read-only view and full-access CRUD accounts.</p>
+          </div>
+          <div class="catalogue-head__actions">${addButton}</div>
+        </header>
+
+        <div class="catalogue-toolbar">
+          <div class="text-input catalogue-search">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input class="input" id="user-search" type="search" placeholder="Search users by email, name, role or centre..." aria-label="Search users" value="${esc(ui.users.q)}" autocomplete="off" />
+          </div>
+          <span class="catalogue-entries" id="user-count">0 of ${total}</span>
+        </div>
+
+        <div class="masters-table-wrap catalogue-table-wrap">
+          <table class="masters-table user-table">
+            <thead>
+              <tr>
+                <th scope="col">Email / Login ID</th>
+                <th scope="col">Name</th>
+                <th scope="col">Role</th>
+                <th scope="col">Centre</th>
+                <th scope="col" class="masters-table__actions"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="user-rows">
+              <tr class="masters-table__empty"><td colspan="5">Loading users…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-foot">
+          <span id="user-foot-count"></span>
+          <span class="table-foot__right"><span class="foot-note">Superadmin controls access · centre logins see only their own centre</span></span>
+        </div>
+      </section>
+    </div>`;
+}
+
+function renderUserRows() {
+  const tbody = document.getElementById("user-rows");
+  if (!tbody) return;
+  const all = listUsers();
+  const rows = usersFiltered();
+  const count = document.getElementById("user-count");
+  const foot = document.getElementById("user-foot-count");
+  tbody.innerHTML = rows.length
+    ? rows.map(userRowMarkup).join("")
+    : `<tr class="masters-table__empty"><td colspan="5">No users match this search.</td></tr>`;
+  if (count) count.innerHTML = `<b>${rows.length}</b> of ${all.length}`;
+  if (foot) {
+    const centreLogins = all.filter((account) => account.role === "Centre").length;
+    foot.innerHTML = `<b>${all.length}</b> logins · ${centreLogins} centre logins · ${all.filter((account) => account.role === "Superadmin").length} superadmin`;
+  }
+}
+
+function wireUsersPage() {
+  renderUserRows();
+  const search = document.getElementById("user-search");
+  if (!search) return;
+  search.addEventListener("input", () => {
+    ui.users.q = search.value;
+    renderUserRows();
+  });
+}
+
 function sortedItemLines(item) {
   const rank = { missing: 0, short: 1, covered: 2 };
   return item.lines.slice().sort((a, b) => (

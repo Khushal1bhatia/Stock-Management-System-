@@ -9,7 +9,47 @@ function themeStorageKey() {
 }
 
 function canUseDarkTheme() {
-  return Boolean(currentUser && currentUser.isAdmin);
+  return isAdministrator();
+}
+
+/* Actions that change data. The dispatcher blocks them for read-only users. */
+const WRITE_ACTIONS = new Set([
+  "add-product", "edit-product", "adjust-stock", "delete-product",
+  "add-centre", "edit-centre", "delete-centre",
+  "add-document", "save-document-no", "upload-document-pdf", "delete-document",
+  "add-catalogue-item", "edit-catalogue-item", "delete-catalogue-item",
+  "log-movement", "add-user", "edit-user", "delete-user"
+]);
+
+function applyPermissionChrome() {
+  const canEdit = canManageData();
+  document.querySelectorAll("[data-action]").forEach((element) => {
+    const action = element.dataset.action;
+    if (!canEdit && (WRITE_ACTIONS.has(action) || action === "row-menu")) element.hidden = true;
+  });
+  const usersNav = document.querySelector("[data-nav='users']");
+  if (usersNav) usersNav.hidden = !canViewUsers();
+  if (isCentreUser()) {
+    document.querySelectorAll("[data-action='open-search'], .notif-wrap, .side-attention").forEach((element) => {
+      element.hidden = true;
+    });
+  }
+}
+
+/* Centre logins are pinned to their own centre page. */
+function centreUserHash() {
+  return `#/centres/${centreSlug(currentUser.centre)}`;
+}
+
+function enforceCentreScope() {
+  if (!isCentreUser()) return false;
+  const home = centreUserHash();
+  if (location.hash !== home) history.replaceState(null, "", home);
+  ui.route = "centres";
+  ui.centreSlug = centreSlug(currentUser.centre);
+  ui.itemSlug = null;
+  ui.departmentSlug = null;
+  return true;
 }
 
 function getTheme() {
@@ -293,13 +333,13 @@ function requireUnlocked(actionLabel, sections = []) {
   const scope = [...new Set([ui.route, ...sections])];
   const lockedSection = scope.find((section) => LOCKABLE_SECTIONS.includes(section) && isSectionLocked(section));
   if (!lockedSection) return true;
-  showToast(`${LOCK_SECTION_LABELS[lockedSection]} locked`, `${actionLabel} is disabled while an administrator has this section locked.`, "error");
+  showToast(`${LOCK_SECTION_LABELS[lockedSection]} locked`, `${actionLabel} is disabled while a superadmin has this section locked.`, "error");
   return false;
 }
 
 function toggleSectionLock() {
-  if (!isAdministrator()) {
-    showToast("Admin access required", "Only administrators can lock or unlock sections.", "error");
+  if (!canLockSections()) {
+    showToast("Superadmin access required", "Only the superadmin can lock or unlock sections.", "error");
     return;
   }
   const section = ui.route;
@@ -456,6 +496,26 @@ function confirmDeleteCatalogueItem(id) {
   });
 }
 
+function confirmDeleteUser(username) {
+  const account = findAccount(username);
+  if (!account) return;
+  openConfirmDialog({
+    title: "Delete user?",
+    message: `“${account.username}” will lose access to the portal. This cannot be undone.`,
+    label: "Delete user",
+    onConfirm: () => {
+      const result = deleteUser(username);
+      if (result.error) {
+        showToast("Could not delete user", result.error, "error");
+        return;
+      }
+      renderUserRows();
+      renderChrome();
+      showToast("User deleted", account.username, "info");
+    }
+  });
+}
+
 function confirmDeleteDocument(id) {
   const record = documentById(id);
   if (!record) return;
@@ -480,6 +540,11 @@ function handleAction(element) {
   const action = element.dataset.action;
   const id = element.dataset.id || element.dataset.doc || "";
   if (!action) return;
+
+  if (WRITE_ACTIONS.has(action) && !canManageData()) {
+    showToast("View-only access", "A superadmin has not given this account edit access.", "error");
+    return;
+  }
 
   if (element.closest("#row-menu") && !["adjust-stock", "edit-product", "delete-product"].includes(action)) {
     closeRowMenu();
@@ -672,6 +737,15 @@ function handleAction(element) {
     case "export-catalogue":
       exportCatalogueCsv();
       break;
+    case "add-user":
+      openUserDialog();
+      break;
+    case "edit-user":
+      openUserDialog(element.dataset.user);
+      break;
+    case "delete-user":
+      confirmDeleteUser(element.dataset.user);
+      break;
     case "add-catalogue-item":
       if (!itemCatalogueState.items) {
         loadItemCatalogue()
@@ -790,6 +864,17 @@ function wireDialogs() {
     });
   });
 
+  const userForm = document.getElementById("user-form");
+  userForm?.addEventListener("submit", submitUserForm);
+  userForm?.addEventListener("change", (event) => {
+    if (event.target.name === "role") syncUserDialogFields();
+  });
+  ["input", "change"].forEach((eventName) => {
+    userForm?.addEventListener(eventName, (event) => {
+      if (event.target?.name) clearFieldError(userForm, event.target.name);
+    });
+  });
+
   const adjustForm = document.getElementById("adjust-form");
   adjustForm?.addEventListener("submit", submitAdjustForm);  document.getElementById("adjust-qty")?.addEventListener("input", () => {
     clearFieldError(adjustForm, "qty");
@@ -863,6 +948,14 @@ function wireGlobalEvents() {
   });
 
   window.addEventListener("hashchange", () => {
+    if (isCentreUser()) {
+      enforceCentreScope();
+      closeNotifications();
+      closeRowMenu();
+      render();
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
     const nextRoute = getRouteFromHash();
     const nextCentreSlug = getCentreSlugFromHash();
     const nextItemSlug = getItemSlugFromHash();
@@ -954,6 +1047,7 @@ function startPortal() {
   ui.centreSlug = getCentreSlugFromHash();
   ui.itemSlug = getItemSlugFromHash();
   ui.departmentSlug = getDepartmentSlugFromHash();
+  enforceCentreScope();
   wireDialogs();
   wireGlobalEvents();
   render();

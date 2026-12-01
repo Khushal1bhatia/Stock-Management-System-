@@ -1354,6 +1354,7 @@ const ui = {
   centres: { q: "", status: "all", type: "all", sort: "name", dir: "asc" },
   items: { q: "", place: "all", differences: false, page: 1 },
   catalogue: { q: "", letter: "", sort: "code", dir: "asc", page: 1, perPage: 50 },
+  users: { q: "" },
   departments: { q: "", status: "all" },
   inventory: { q: "", category: "all", supplier: "all", status: "all", sort: "name", dir: "asc" },
   movements: { q: "", type: "all" },
@@ -1526,9 +1527,9 @@ function attentionSummary() {
 /* Chrome, routing, toasts                                            */
 /* ------------------------------------------------------------------ */
 
-const PAGE_TITLES = { overview: "Overview", inventory: "Inventory", movements: "Movements", suppliers: "Suppliers", departments: "Departments", centres: "Centre Master", items: "Item Master", "physical-stock": "Physical Stock", documents: "Document Master" };
+const PAGE_TITLES = { overview: "Overview", inventory: "Inventory", movements: "Movements", suppliers: "Suppliers", departments: "Departments", centres: "Centre Master", items: "Item Master", "physical-stock": "Physical Stock", documents: "Document Master", users: "User Master" };
 
-const MASTER_ROUTES = new Set(["centres", "items", "documents"]);
+const MASTER_ROUTES = new Set(["centres", "items", "documents", "users"]);
 let mastersMenu = { route: null, open: false };
 
 const LOCKABLE_SECTIONS = ["overview", "inventory", "movements", "suppliers", "departments", "centres", "items"];
@@ -1614,6 +1615,7 @@ function getRouteFromHash() {
   if (raw === "departments" || raw.startsWith("departments/")) return "departments";
   if (raw === "centres" || raw.startsWith("centres/")) return "centres";
   if (raw === "items" || raw.startsWith("items/")) return "items";
+  if (raw === "users" && !canViewUsers()) return "overview";
   return PAGE_TITLES[raw] ? raw : "overview";
 }
 
@@ -1710,6 +1712,11 @@ function pageSubtitle() {
     if (stock.status === "error") return "The physical stock register could not be loaded";
     return "Physical stock register for Faridabad Area · loading";
   }
+  if (ui.route === "users") {
+    const accounts = listUsers();
+    const centreLogins = accounts.filter((account) => account.role === "Centre").length;
+    return `${accounts.length} logins · ${centreLogins} centre logins · superadmin controls access`;
+  }
   if (ui.route === "documents") {
     const records = loadDocuments();
     const numbered = records.filter((record) => record.docNo).length;
@@ -1759,18 +1766,18 @@ function syncLockUI() {
     if (title) title.textContent = `${label} is locked`;
     const copy = banner.querySelector("[data-lock-copy]");
     if (copy) {
-      copy.textContent = isAdministrator()
+      copy.textContent = canLockSections()
         ? "Adding, editing, and removing records is paused for everyone. Use Unlock section in the top bar to resume."
-        : "An administrator has paused adding, editing, and removing records in this section. You can still browse everything.";
+        : "A superadmin has paused adding, editing, and removing records in this section. You can still browse everything.";
     }
   }
   const button = document.querySelector("[data-action='toggle-section-lock']");
   if (button) {
-    button.hidden = !isAdministrator() || !LOCKABLE_SECTIONS.includes(ui.route);
+    button.hidden = !canLockSections() || !LOCKABLE_SECTIONS.includes(ui.route);
     button.classList.toggle("is-locked", locked);
     button.setAttribute("aria-pressed", String(locked));
     button.setAttribute("aria-label", locked ? `Unlock section for ${label}` : `Lock section for ${label}`);
-    button.title = locked ? `Unlock ${label} — administrators only` : `Lock ${label} — administrators only`;
+    button.title = locked ? `Unlock ${label} — superadmin only` : `Lock ${label} — superadmin only`;
     const text = button.querySelector("[data-lock-label]");
     if (text) text.textContent = locked ? "Unlock section" : "Lock section";
     const use = button.querySelector("use");
@@ -1843,7 +1850,9 @@ function render() {
   else if (ui.route === "items") app.innerHTML = ui.itemSlug ? itemDetailTemplate() : itemsTemplate();
   else if (ui.route === "physical-stock") app.innerHTML = physicalStockTemplate();
   else if (ui.route === "documents") app.innerHTML = documentsTemplate();
+  else if (ui.route === "users") app.innerHTML = usersTemplate();
   afterRender();
+  applyPermissionChrome();
 }
 
 function afterRender() {
@@ -1855,6 +1864,7 @@ function afterRender() {
   if (ui.route === "items" && !ui.itemSlug) wireItems();
   if (ui.route === "physical-stock") wirePhysicalStock();
   if (ui.route === "documents") wireDocumentMasterPage();
+  if (ui.route === "users") wireUsersPage();
   if (ui.flashProductId) {
     const row = document.querySelector(`tr[data-id="${CSS.escape(ui.flashProductId)}"]`);
     if (row) {
