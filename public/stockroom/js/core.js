@@ -847,11 +847,12 @@ function loadPhysicalStock() {
 const ITEM_CATALOGUE_URL = "data/item-catalogue.json";
 const ITEM_CATALOGUE_STORAGE_KEY = "stockroom.item-catalogue.v1";
 const CATALOGUE_PAGE_SIZES = [50, 100];
-const CATALOGUE_CLASSIFICATIONS = ["Capital", "General", "Av"];
+const CATALOGUE_CLASSIFICATIONS = ["Capital", "General", "AV"];
 const CATALOGUE_SENSITIVITY = ["No", "Yes"];
 
 function normaliseClassification(value) {
   const text = String(value || "");
+  if (text === "Av") return "AV";
   return CATALOGUE_CLASSIFICATIONS.includes(text) ? text : "General";
 }
 const CATALOGUE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
