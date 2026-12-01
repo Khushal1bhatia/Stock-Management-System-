@@ -806,10 +806,10 @@ function centreMasterRowMarkup(centre) {
       </td>
       <td class="masters-table__phone${centre.inchargePhone ? "" : " masters-table__phone--empty"}">${centre.inchargePhone ? esc(centre.inchargePhone) : "–"}</td>
       <td class="masters-table__actions">
-        <button class="master-row-btn" type="button" data-action="edit-centre" data-centre="${esc(centre.slug)}" aria-label="Edit ${esc(centre.name)}">Edit</button>
-        <button class="master-row-btn master-row-btn--danger" type="button" data-action="delete-centre" data-centre="${esc(centre.slug)}" aria-label="Delete ${esc(centre.name)}">
-          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
-        </button>
+        <span class="catalogue-row-actions">
+          <button class="catalogue-row-btn" type="button" data-action="edit-centre" data-centre="${esc(centre.slug)}" aria-label="Edit ${esc(centre.name)}">Edit</button>
+          <button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-centre" data-centre="${esc(centre.slug)}" aria-label="Delete ${esc(centre.name)}">Delete</button>
+        </span>
       </td>
     </tr>`;
 }
@@ -879,7 +879,7 @@ function centresTemplate() {
           </div>
         </div>
         <div class="masters-table-wrap">
-          <table class="masters-table">
+          <table class="masters-table centre-master-table">
             <thead>
               <tr>
                 <th scope="col"><button class="masters-sort" type="button" data-action="sort-centres" data-sort="name">Centre <svg class="icon" aria-hidden="true"><use href="#i-sort"/></svg></button></th>
@@ -1445,199 +1445,659 @@ function departmentDetailTemplate() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Item Master                                                        */
+/* Item Master (catalogue)                                            */
+/*                                                                    */
+/* 1,637 unique item names from the Faridabad physical-stock workbook */
+/* with generated ITR codes, editable master fields, and 50/100 row   */
+/* paging. Search always runs across the whole catalogue.             */
 /* ------------------------------------------------------------------ */
 
-function itemFiltered() {
-  const query = ui.items.q.trim().toLowerCase();
-  return ITEMS.filter((item) => {
-    const statusMatch = ui.items.status === "all"
-      || (ui.items.status === "needs" ? item.status !== "healthy" : item.status === "healthy");
-    const queryMatch = !query || [item.name, item.sku, item.category]
-      .join(" ").toLowerCase().includes(query);
-    return statusMatch && queryMatch;
+function catalogueFiltered() {
+  const query = ui.catalogue.q.trim().toLowerCase();
+  const letter = ui.catalogue.letter;
+  return catalogueItems().filter((item) => {
+    if (letter && item.name.charAt(0).toUpperCase() !== letter) return false;
+    if (!query) return true;
+    return [
+      item.code,
+      item.name,
+      item.standardName,
+      item.description,
+      item.category,
+      item.subcategory,
+      item.classification,
+      item.sensitivity
+    ].join(" ").toLowerCase().includes(query);
   });
 }
 
-function itemFilterTabsMarkup() {
-  const tabs = [
-    { key: "all", label: "All items", count: ITEM_STATS.total },
-    { key: "needs", label: "Needs stock", count: ITEM_STATS.withNeeds },
-    { key: "ready", label: "Covered", count: ITEM_STATS.ready }
-  ];
-  return tabs.map((tab) => `
-    <button class="status-tab ${ui.items.status === tab.key ? "is-active" : ""}" type="button" data-action="filter-items" data-status="${tab.key}" aria-pressed="${ui.items.status === tab.key}">
-      ${tab.label}<span class="status-tab__count">${tab.count}</span>
-    </button>`).join("");
+function catalogueSorted(items) {
+  const direction = ui.catalogue.dir === "desc" ? -1 : 1;
+  const key = ui.catalogue.sort;
+  return items.slice().sort((a, b) => {
+    const left = String(a[key] ?? "").toLowerCase();
+    const right = String(b[key] ?? "").toLowerCase();
+    return left.localeCompare(right) * direction || a.name.localeCompare(b.name);
+  });
 }
 
-function itemCoverageClass(item) {
-  if (item.status === "critical") return "is-out";
-  if (item.status === "needs") return "is-low";
-  return "is-ready";
+function catalogueCell(value) {
+  const text = String(value ?? "").trim();
+  return text
+    ? `<span class="catalogue-cell-text" title="${esc(text)}">${esc(text)}</span>`
+    : `<span class="item-muted">-</span>`;
 }
 
-function itemCardMarkup(item) {
-  const health = ITEM_HEALTH[item.status];
+function catalogueRowMarkup(item) {
   return `
-    <a class="item-card" href="#/items/${esc(item.slug)}">
-      <span class="item-card__head">
-        <span class="tile tile--${categoryClass(item.category)}" aria-hidden="true">${esc(initials(item.name))}</span>
-        <span class="item-card__id">
-          <strong>${esc(item.name)}</strong>
-          <span>${esc(item.sku)} · ${esc(item.category)}</span>
+    <tr data-catalogue-row="${esc(item.id)}">
+      <td><span class="item-code">${esc(item.code)}</span></td>
+      <td><span class="catalogue-name" title="${esc(item.name)}">${esc(item.name)}</span></td>
+      <td>${catalogueCell(item.standardName)}</td>
+      <td>${catalogueCell(item.description)}</td>
+      <td>${catalogueCell(item.category)}</td>
+      <td>${catalogueCell(item.subcategory)}</td>
+      <td>${catalogueCell(item.classification)}</td>
+      <td>${catalogueCell(item.sensitivity)}</td>
+      <td>
+        <span class="catalogue-row-actions">
+          <button class="catalogue-row-btn" type="button" data-action="edit-catalogue-item" data-id="${esc(item.id)}">Edit</button>
+          <button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-catalogue-item" data-id="${esc(item.id)}">Delete</button>
         </span>
-        <span class="status ${health.className}"><i></i>${health.label}</span>
-      </span>
-      <span class="item-card__stats">
-        <span class="item-card__stat"><span>Unit cost</span><strong>${money(item.cost, 2)}</strong></span>
-        <span class="item-card__stat"><span>Required</span><strong>${num(item.requiredUnits)}</strong></span>
-        <span class="item-card__stat"><span>Locations short</span><strong class="${item.shortCentreCount ? "is-short" : ""}">${item.shortCentreCount}</strong></span>
-      </span>
-      <span class="item-card__bar" aria-hidden="true"><span class="item-card__fill ${itemCoverageClass(item)}" style="width:${item.coverage}%"></span></span>
-      <span class="item-card__foot">
-        <span>${item.shortCentreCount ? `${item.shortCentreCount} of ${item.lines.length} locations need stock` : "Every location requirement covered"}</span>
-        <span class="item-card__open">Open item <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></span>
-      </span>
-    </a>`;
+      </td>
+    </tr>`;
+}
+
+function cataloguePagerMarkup(page, totalPages) {
+  if (totalPages <= 1) return `<span class="foot-note">Page 1 of 1</span>`;
+  return `
+    <button class="pager-btn" type="button" data-action="catalogue-page" data-page="1" ${page === 1 ? "disabled" : ""}>First</button>
+    <button class="pager-btn" type="button" data-action="catalogue-page" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>Previous</button>
+    <span class="pager-page">Page <b>${page}</b> of ${totalPages}</span>
+    <button class="pager-btn" type="button" data-action="catalogue-page" data-page="${page + 1}" ${page === totalPages ? "disabled" : ""}>Next</button>
+    <button class="pager-btn" type="button" data-action="catalogue-page" data-page="${totalPages}" ${page === totalPages ? "disabled" : ""} aria-label="Last page">Last</button>`;
+}
+
+function catalogueSortMarkup(label, key) {
+  const active = ui.catalogue.sort === key;
+  return `<button class="masters-sort ${active ? "is-sorted" : ""} ${active && ui.catalogue.dir === "desc" ? "is-desc" : ""}" type="button" data-action="catalogue-sort" data-sort="${key}" aria-label="Sort by ${esc(label)}">${esc(label)} <svg class="icon" aria-hidden="true"><use href="#i-sort"/></svg></button>`;
 }
 
 function itemsTemplate() {
+  const all = catalogueItems();
+  const letters = CATALOGUE_LETTERS.map((letter) => (
+    `<option value="${letter}"${ui.catalogue.letter === letter ? " selected" : ""}>${letter}</option>`
+  )).join("");
+  const sizes = CATALOGUE_PAGE_SIZES.map((size) => (
+    `<option value="${size}"${ui.catalogue.perPage === size ? " selected" : ""}>Show ${size}</option>`
+  )).join("");
+
   return `
     <div class="view">
-      <div class="page-tools">
-        <p class="page-tools__note">One row per catalogue item. Open an item to see its cost and requirement in every centre, sub-centre, and point.</p>
-        <div class="page-tools__actions">
-          <span class="lead-chip"><svg class="icon" aria-hidden="true"><use href="#i-items"/></svg>${ITEM_STATS.total} catalogue items</span>
-        </div>
-      </div>
-
-      <section class="item-summary" aria-label="Item master summary">
-        <div class="item-summary__cell"><span>Items</span><strong>${ITEM_STATS.total}</strong><em>shared catalogue</em></div>
-        <div class="item-summary__cell"><span>Locations</span><strong>${ITEM_STATS.centres}</strong><em>requirements tracked</em></div>
-        <div class="item-summary__cell"><span>Need stock</span><strong class="${ITEM_STATS.withNeeds ? "negative" : "positive"}">${ITEM_STATS.withNeeds}</strong><em>${ITEM_STATS.critical} critical</em></div>
-        <div class="item-summary__cell"><span>Units short</span><strong class="${ITEM_STATS.shortfallUnits ? "negative" : "positive"}">${num(ITEM_STATS.shortfallUnits)}</strong><em>below requirement</em></div>
-      </section>
-
-      <section class="panel items-panel" aria-label="Item master list">
-        <div class="inventory-head">
-          <div class="status-tabs" role="group" aria-label="Filter items by stock status">
-            ${itemFilterTabsMarkup()}
+      <section class="masters-panel catalogue-panel" aria-label="Item master">
+        <header class="catalogue-head">
+          <div class="catalogue-head__text">
+            <h1 class="catalogue-title">Inventory Masters</h1>
+            <p class="catalogue-sub">Centre master (create Satsang places), item catalogue with auto-generated codes, and document master for GRN &amp; SCI form PDFs.</p>
           </div>
-          <div class="inventory-toolbar">
-            <div class="text-input">
-              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-              <input class="input" id="item-search" type="search" placeholder="Search items, SKU, or category" aria-label="Search items" value="${esc(ui.items.q)}" autocomplete="off" />
-            </div>
+          <div class="catalogue-head__actions">
+            <details class="catalogue-export" id="catalogue-export">
+              <summary class="btn btn--secondary">Export <svg class="icon masters-btn__chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+              <div class="catalogue-export__menu">
+                <button class="catalogue-export__item" type="button" data-action="export-catalogue"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export as CSV</button>
+                <a class="catalogue-export__item" href="#/physical-stock"><svg class="icon" aria-hidden="true"><use href="#i-items"/></svg>Physical stock register</a>
+              </div>
+            </details>
+            <button class="btn btn--primary" type="button" data-action="add-catalogue-item">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add Item
+            </button>
           </div>
+        </header>
+
+        <div class="catalogue-toolbar">
+          <div class="text-input catalogue-search">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input class="input" id="catalogue-search" type="search" placeholder="Search items by name, code, category, brand or model..." aria-label="Search items" value="${esc(ui.catalogue.q)}" autocomplete="off" />
+          </div>
+          <div class="select-wrap catalogue-letter">
+            <select id="catalogue-letter" class="input" aria-label="Filter items by first letter">
+              <option value=""${ui.catalogue.letter === "" ? " selected" : ""}>All letters</option>
+              ${letters}
+            </select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+          </div>
+          <button class="catalogue-clear" type="button" data-action="clear-catalogue-filters">Clear All</button>
+          <div class="select-wrap catalogue-page-size">
+            <select id="catalogue-per-page" class="input" aria-label="Items per page">${sizes}</select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+          </div>
+          <span class="catalogue-entries" id="catalogue-entries"><b>${all.length}</b> of ${all.length} items</span>
         </div>
-        <div class="items-grid" id="items-grid"></div>
-        <div class="table-foot">
-          <span id="items-count"></span>
-          <span class="table-foot__right"><span class="foot-note">Quantities shown across locations</span></span>
+
+        <div class="masters-table-wrap catalogue-table-wrap">
+          <table class="masters-table catalogue-table">
+            <thead>
+              <tr>
+                <th scope="col" class="catalogue-col-code">${catalogueSortMarkup("Code", "code")}</th>
+                <th scope="col" class="catalogue-col-name">${catalogueSortMarkup("Item name", "name")}</th>
+                <th scope="col">${catalogueSortMarkup("Standard name", "standardName")}</th>
+                <th scope="col">${catalogueSortMarkup("Description", "description")}</th>
+                <th scope="col">${catalogueSortMarkup("Category", "category")}</th>
+                <th scope="col">${catalogueSortMarkup("Subcategory", "subcategory")}</th>
+                <th scope="col">${catalogueSortMarkup("Classification", "classification")}</th>
+                <th scope="col">${catalogueSortMarkup("Sensitivity", "sensitivity")}</th>
+                <th scope="col" class="catalogue-col-actions"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="catalogue-rows">
+              <tr class="masters-table__empty"><td colspan="9">Loading item catalogue…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-foot catalogue-foot">
+          <span id="catalogue-foot-count">Loading item catalogue…</span>
+          <span class="table-foot__right catalogue-pager" id="catalogue-pager"></span>
         </div>
       </section>
     </div>`;
 }
 
-function renderItemsGrid() {
-  const grid = document.getElementById("items-grid");
-  const count = document.getElementById("items-count");
-  if (!grid) return;
-  const items = itemFiltered();
-  if (!items.length) {
-    grid.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state__icon"><svg class="icon" aria-hidden="true"><use href="#i-items"/></svg></div>
-        <h3>No items match this view</h3>
-        <p>Try a different search, or show every item in the catalogue.</p>
-        <button class="btn btn--secondary" type="button" data-action="clear-item-filters">Show all items</button>
-      </div>`;
-  } else {
-    grid.innerHTML = items.map(itemCardMarkup).join("");
+function renderCatalogueRows() {
+  const tbody = document.getElementById("catalogue-rows");
+  if (!tbody) return;
+  const entries = document.getElementById("catalogue-entries");
+  const footCount = document.getElementById("catalogue-foot-count");
+  const pager = document.getElementById("catalogue-pager");
+
+  if (itemCatalogueState.status === "error") {
+    tbody.innerHTML = `
+      <tr class="masters-table__empty">
+        <td colspan="9">Could not load the item catalogue.
+          <button class="item-master__empty-action" type="button" data-action="retry-catalogue">Try again</button>
+        </td>
+      </tr>`;
+    if (entries) entries.innerHTML = "<b>0</b> of 0 items";
+    if (footCount) footCount.textContent = "Catalogue unavailable";
+    if (pager) pager.innerHTML = "";
+    return;
   }
-  if (count) count.innerHTML = `Showing <b>${items.length}</b> of ${ITEMS.length} ${plural(ITEMS.length, "item")}`;
-  document.querySelectorAll("[data-action='filter-items']").forEach((tab) => {
-    const active = tab.dataset.status === ui.items.status;
-    tab.classList.toggle("is-active", active);
-    tab.setAttribute("aria-pressed", String(active));
+
+  if (!itemCatalogueState.items) {
+    tbody.innerHTML = `<tr class="masters-table__empty"><td colspan="9">Loading item catalogue…</td></tr>`;
+    return;
+  }
+
+  const all = catalogueItems();
+  const rows = catalogueSorted(catalogueFiltered());
+  const totalPages = Math.max(1, Math.ceil(rows.length / ui.catalogue.perPage));
+  const page = Math.min(Math.max(1, ui.catalogue.page), totalPages);
+  ui.catalogue.page = page;
+  const start = (page - 1) * ui.catalogue.perPage;
+  const visible = rows.slice(start, start + ui.catalogue.perPage);
+
+  tbody.innerHTML = visible.length
+    ? visible.map(catalogueRowMarkup).join("")
+    : `<tr class="masters-table__empty"><td colspan="9">No items match this view. Try a different search, or clear the filters.</td></tr>`;
+
+  if (entries) entries.innerHTML = `<b>${num(rows.length)}</b> of ${num(all.length)} items`;
+  if (footCount) {
+    footCount.innerHTML = rows.length
+      ? `Showing <b>${num(start + 1)}–${num(Math.min(start + visible.length, rows.length))}</b> of ${num(rows.length)} ${plural(rows.length, "item")}`
+      : "No items match this view";
+  }
+  if (pager) pager.innerHTML = cataloguePagerMarkup(page, totalPages);
+
+  document.querySelectorAll("[data-action='catalogue-sort']").forEach((button) => {
+    const active = button.dataset.sort === ui.catalogue.sort;
+    button.classList.toggle("is-sorted", active);
+    button.classList.toggle("is-desc", active && ui.catalogue.dir === "desc");
+    button.closest("th")?.setAttribute("aria-sort", active ? (ui.catalogue.dir === "desc" ? "descending" : "ascending") : "none");
   });
 }
 
+function loadCataloguePage() {
+  renderCatalogueRows();
+  if (itemCatalogueState.status === "ready") return;
+  loadItemCatalogue()
+    .then(() => {
+      if (ui.route !== "items" || ui.itemSlug) return;
+      renderCatalogueRows();
+      renderChrome();
+    })
+    .catch(() => {
+      if (ui.route !== "items" || ui.itemSlug) return;
+      renderCatalogueRows();
+      renderChrome();
+    });
+}
+
 function wireItems() {
-  renderItemsGrid();
+  const search = document.getElementById("catalogue-search");
+  if (search) {
+    search.addEventListener("input", () => {
+      ui.catalogue.q = search.value;
+      ui.catalogue.page = 1;
+      renderCatalogueRows();
+    });
+  }
+
+  const letter = document.getElementById("catalogue-letter");
+  if (letter) {
+    letter.addEventListener("change", () => {
+      ui.catalogue.letter = letter.value;
+      ui.catalogue.page = 1;
+      renderCatalogueRows();
+    });
+  }
+
+  const perPage = document.getElementById("catalogue-per-page");
+  if (perPage) {
+    perPage.addEventListener("change", () => {
+      const size = Number(perPage.value);
+      if (CATALOGUE_PAGE_SIZES.includes(size)) ui.catalogue.perPage = size;
+      ui.catalogue.page = 1;
+      renderCatalogueRows();
+    });
+  }
+
+  loadCataloguePage();
+}
+
+/* ------------------------------------------------------------------ */
+/* Physical stock register                                            */
+/*                                                                    */
+/* Read-only register sourced from the Faridabad Area workbook. The   */
+/* JSON payload loads on first visit to this page.                    */
+/* ------------------------------------------------------------------ */
+
+const ITEM_PAGE_SIZE = 50;
+
+function physicalStockData() {
+  return physicalStockState.data;
+}
+
+function physicalStockFiltered() {
+  const data = physicalStockData();
+  if (!data) return [];
+  const query = ui.items.q.trim().toLowerCase();
+  return data.rows.filter((row) => {
+    if (ui.items.place !== "all" && row.place !== ui.items.place) return false;
+    if (ui.items.differences && !row.differenceFlag) return false;
+    if (!query) return true;
+    return [
+      row.place,
+      row.item,
+      row.page,
+      row.approvalNo,
+      row.approvalDate,
+      row.qtyA,
+      row.qtyB,
+      row.difference,
+      row.reason,
+      row.remarks
+    ].join(" ").toLowerCase().includes(query);
+  });
+}
+
+function itemMasterPlaceOptions() {
+  const data = physicalStockData();
+  const places = data ? data.places : [];
+  return [
+    `<option value="all"${ui.items.place === "all" ? " selected" : ""}>All Satsang Places${data ? ` (${num(places.length)})` : ""}</option>`,
+    ...places.map((place) => `<option value="${esc(place)}"${ui.items.place === place ? " selected" : ""}>${esc(place)}</option>`)
+  ].join("");
+}
+
+function itemMasterCell(value) {
+  const text = String(value ?? "").trim();
+  return text ? esc(text) : "–";
+}
+
+function itemMasterRowMarkup(row) {
+  const difference = String(row.difference ?? "").trim();
+  const differenceMarkup = row.differenceFlag
+    ? `<span class="item-diff" title="${esc(difference)}">${esc(difference)}</span>`
+    : `<span class="item-master__match">${difference ? esc(difference) : "–"}</span>`;
+  return `
+    <tr${row.differenceFlag ? ' class="is-difference"' : ""}>
+      <td class="item-master__place" title="${esc(row.place)}">${esc(row.place)}</td>
+      <td class="item-master__item" title="${esc(row.item)}">${esc(row.item)}</td>
+      <td class="item-master__page">${itemMasterCell(row.page)}</td>
+      <td class="item-master__approval"${row.approvalNo ? ` title="${esc(row.approvalNo)}"` : ""}>${itemMasterCell(row.approvalNo)}</td>
+      <td class="item-master__date">${itemMasterCell(row.approvalDate)}</td>
+      <td class="item-master__qty">${itemMasterCell(row.qtyA)}</td>
+      <td class="item-master__qty">${itemMasterCell(row.qtyB)}</td>
+      <td class="item-master__diff">${differenceMarkup}</td>
+      <td class="item-master__reason"${row.reason ? ` title="${esc(row.reason)}"` : ""}>${itemMasterCell(row.reason)}</td>
+      <td class="item-master__remarks"${row.remarks ? ` title="${esc(row.remarks)}"` : ""}>${itemMasterCell(row.remarks)}</td>
+    </tr>`;
+}
+
+function itemMasterPagerMarkup(page, totalPages) {
+  if (totalPages <= 1) return `<span class="foot-note">Page 1 of 1</span>`;
+  return `
+    <button class="pager-btn" type="button" data-action="item-page" data-page="1" ${page === 1 ? "disabled" : ""}>First</button>
+    <button class="pager-btn" type="button" data-action="item-page" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>Previous</button>
+    <span class="pager-page">Page <b>${page}</b> of ${totalPages}</span>
+    <button class="pager-btn" type="button" data-action="item-page" data-page="${page + 1}" ${page === totalPages ? "disabled" : ""}>Next</button>
+    <button class="pager-btn" type="button" data-action="item-page" data-page="${totalPages}" ${page === totalPages ? "disabled" : ""} aria-label="Last page">Last</button>`;
+}
+
+function physicalStockTemplate() {
+  return `
+    <div class="view masters-view">
+      <section class="masters-hero" aria-labelledby="item-master-hero-title">
+        <div class="masters-hero__copy">
+          <h1 class="masters-hero__title" id="item-master-hero-title">Inventory Masters</h1>
+          <p class="masters-hero__sub" id="item-master-sub">Read-only physical stock register for Faridabad Area, FY24–25. Search every line, filter by Satsang Place, or show only lines with a difference.</p>
+        </div>
+        <div class="masters-hero__actions">
+          <a class="btn btn--ghost" href="#/items">Back to Item Master</a>
+          <button class="btn btn--secondary" type="button" data-action="export-items">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export CSV
+          </button>
+        </div>
+      </section>
+
+      <section class="masters-panel" aria-labelledby="item-master-title">
+        <header class="masters-panel__head">
+          <div class="masters-panel__identity">
+            <span class="masters-tag" id="item-master-title">Item Master</span>
+            <span class="masters-panel__note">Faridabad physical stock · FY24–25</span>
+          </div>
+          <div class="masters-panel__actions">
+            <span class="masters-count" id="item-master-panel-count">Loading register…</span>
+          </div>
+        </header>
+        <div class="masters-toolbar">
+          <div class="text-input">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input class="input" id="item-search" type="search" placeholder="Search item, approval no., reason, or remarks" aria-label="Search the physical stock register" value="${esc(ui.items.q)}" autocomplete="off" />
+          </div>
+          <div class="select-wrap select-wrap--wide">
+            <select id="item-place-filter" class="input" aria-label="Filter by Satsang Place">
+              ${itemMasterPlaceOptions()}
+            </select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+          </div>
+          <label class="masters-check" for="item-differences">
+            <input id="item-differences" type="checkbox"${ui.items.differences ? " checked" : ""} />
+            <span>Differences only</span>
+          </label>
+        </div>
+        <div class="masters-table-wrap item-master-wrap">
+          <table class="masters-table item-master-table">
+            <thead>
+              <tr>
+                <th scope="col" class="item-master__place-col">Satsang Place</th>
+                <th scope="col" class="item-master__item-col">Name of Item</th>
+                <th scope="col" class="item-master__page-col">Stock Register Page No.</th>
+                <th scope="col" class="item-master__approval-col">Approval Number</th>
+                <th scope="col" class="item-master__date-col">Approval Date</th>
+                <th scope="col" class="item-master__qty-col">Quantity as per Stock Register (A)</th>
+                <th scope="col" class="item-master__qty-col">Physically Available Quantity (B)</th>
+                <th scope="col" class="item-master__diff-col">Difference (A-B)</th>
+                <th scope="col" class="item-master__reason-col">Reason for Difference</th>
+                <th scope="col" class="item-master__remarks-col">Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="item-master-rows">
+              <tr class="masters-table__empty"><td colspan="10">Loading physical stock register…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-foot item-master-foot">
+          <span id="item-master-count">Loading physical stock register…</span>
+          <span class="table-foot__right item-master-pagination" id="item-master-pager"></span>
+        </div>
+      </section>
+    </div>`;
+}
+
+function renderPhysicalStockGrid() {
+  const tbody = document.getElementById("item-master-rows");
+  const count = document.getElementById("item-master-count");
+  const panelCount = document.getElementById("item-master-panel-count");
+  const pager = document.getElementById("item-master-pager");
+  if (!tbody) return;
+
+  if (physicalStockState.status === "error") {
+    tbody.innerHTML = `
+      <tr class="masters-table__empty">
+        <td colspan="10">Could not load the physical stock register.
+          <button class="item-master__empty-action" type="button" data-action="retry-items">Try again</button>
+        </td>
+      </tr>`;
+    if (count) count.textContent = "Register unavailable";
+    if (panelCount) panelCount.textContent = "Register unavailable";
+    if (pager) pager.innerHTML = "";
+    return;
+  }
+
+  const data = physicalStockData();
+  if (!data) {
+    tbody.innerHTML = `<tr class="masters-table__empty"><td colspan="10">Loading physical stock register…</td></tr>`;
+    if (count) count.textContent = "Loading physical stock register…";
+    if (panelCount) panelCount.textContent = "Loading register…";
+    if (pager) pager.innerHTML = "";
+    return;
+  }
+
+  const rows = physicalStockFiltered();
+  const totalPages = Math.max(1, Math.ceil(rows.length / ITEM_PAGE_SIZE));
+  const page = Math.min(Math.max(1, ui.items.page), totalPages);
+  ui.items.page = page;
+  const start = (page - 1) * ITEM_PAGE_SIZE;
+  const visible = rows.slice(start, start + ITEM_PAGE_SIZE);
+
+  tbody.innerHTML = visible.length
+    ? visible.map(itemMasterRowMarkup).join("")
+    : `<tr class="masters-table__empty"><td colspan="10">No stock lines match this view.
+        <button class="item-master__empty-action" type="button" data-action="clear-item-filters">Reset filters</button>
+      </td></tr>`;
+
+  if (panelCount) panelCount.textContent = `${num(rows.length)} of ${num(data.rows.length)}`;
+  if (count) {
+    count.innerHTML = rows.length
+      ? `Showing <b>${num(start + 1)}–${num(Math.min(start + ITEM_PAGE_SIZE, rows.length))}</b> of ${num(rows.length)} stock lines`
+      : "No stock lines match this view";
+  }
+  if (pager) pager.innerHTML = itemMasterPagerMarkup(page, totalPages);
+
+  const sub = document.getElementById("item-master-sub");
+  if (sub) {
+    const stats = data.stats;
+    sub.textContent = `${num(stats.lines)} stock lines across ${stats.places} Satsang Places. ${num(stats.differences)} ${plural(stats.differences, "line")} show a difference; ${num(stats.remarks)} carry remarks.`;
+  }
+}
+
+function populateItemPlaceFilter() {
+  const select = document.getElementById("item-place-filter");
+  if (!select || !physicalStockData()) return;
+  select.innerHTML = itemMasterPlaceOptions();
+}
+
+function loadPhysicalStockPage() {
+  renderPhysicalStockGrid();
+  if (physicalStockData()) return;
+  loadPhysicalStock()
+    .then(() => {
+      if (ui.route !== "physical-stock") return;
+      populateItemPlaceFilter();
+      renderPhysicalStockGrid();
+      renderChrome();
+    })
+    .catch(() => {
+      if (ui.route !== "physical-stock") return;
+      renderPhysicalStockGrid();
+      renderChrome();
+    });
+}
+
+function retryPhysicalStockPage() {
+  physicalStockPromise = null;
+  physicalStockState.status = "idle";
+  physicalStockState.error = null;
+  loadPhysicalStockPage();
+}
+
+function wirePhysicalStock() {
   const search = document.getElementById("item-search");
   if (search) {
     search.addEventListener("input", () => {
       ui.items.q = search.value;
-      renderItemsGrid();
+      ui.items.page = 1;
+      renderPhysicalStockGrid();
     });
   }
+
+  const place = document.getElementById("item-place-filter");
+  if (place) {
+    place.addEventListener("change", () => {
+      ui.items.place = place.value;
+      ui.items.page = 1;
+      renderPhysicalStockGrid();
+    });
+  }
+
+  const differences = document.getElementById("item-differences");
+  if (differences) {
+    differences.addEventListener("change", () => {
+      ui.items.differences = differences.checked;
+      ui.items.page = 1;
+      renderPhysicalStockGrid();
+    });
+  }
+
+  loadPhysicalStockPage();
 }
 
 /* ------------------------------------------------------------------ */
 /* Document Master                                                    */
 /* ------------------------------------------------------------------ */
 
-function documentCardMarkup(document, index) {
+function formatDocumentSize(bytes) {
+  const size = Number(bytes) || 0;
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function documentRowMarkup(record) {
+  const id = esc(record.id);
   return `
-    <a class="doc-card" href="${esc(referenceDocumentHref(document))}" target="_blank" rel="noreferrer">
-      <span class="doc-card__top">
-        <span class="doc-card__badge" aria-hidden="true">PDF</span>
-        <span class="doc-card__index" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span>
-      </span>
-      <span class="doc-card__title">${esc(document.title)}</span>
-      <span class="doc-card__desc">${esc(document.description)}</span>
-      <span class="doc-card__foot">
-        <span>${esc(document.category)} · ${document.pages} ${plural(document.pages, "page")}</span>
-        <span class="doc-card__open">Open PDF <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span>
-      </span>
-    </a>`;
+    <tr data-document-row="${id}">
+      <td>
+        <div class="document-cell">
+          <span class="document-code">${esc(record.code)}</span>
+          <span class="document-cell__text">
+            <strong>${esc(record.name)}</strong>
+            ${record.description ? `<span>${esc(record.description)}</span>` : ""}
+          </span>
+        </div>
+      </td>
+      <td>
+        <div class="document-no">
+          <input class="input document-no__input" id="document-no-${id}" data-doc-no="${id}" type="text" value="${esc(record.docNo)}" placeholder="Doc No." autocomplete="off" aria-label="Doc No. for ${esc(record.code)}" />
+          <button class="btn btn--secondary btn--compact document-no__save" type="button" data-action="save-document-no" data-doc="${id}">
+            <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save
+          </button>
+        </div>
+      </td>
+      <td>
+        ${record.fileName ? `
+          <button class="document-file" type="button" data-action="open-document-pdf" data-doc="${id}" title="Open ${esc(record.fileName)}">
+            <svg class="icon" aria-hidden="true"><use href="#i-document"/></svg><span>Open PDF</span>
+          </button>
+          <span class="document-file__meta">${esc(formatDocumentSize(record.fileSize))}</span>
+        ` : `<span class="document-file document-file--empty">No PDF</span>`}
+      </td>
+      <td class="masters-table__actions">
+        <span class="document-actions">
+          <button class="master-row-btn" type="button" data-action="upload-document-pdf" data-doc="${id}">Upload PDF</button>
+          <button class="master-row-btn master-row-btn--danger" type="button" data-action="delete-document" data-doc="${id}" aria-label="Delete ${esc(record.code)}" title="Delete ${esc(record.code)}">
+            <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
+          </button>
+        </span>
+        <input class="sr-only" type="file" accept="application/pdf,.pdf" data-doc-file="${id}" tabindex="-1" aria-hidden="true" />
+      </td>
+    </tr>`;
 }
 
 function documentsTemplate() {
-  const categories = new Set(REFERENCE_DOCUMENTS.map((document) => document.category)).size;
-  const pages = REFERENCE_DOCUMENTS.reduce((total, document) => total + document.pages, 0);
-
+  const records = loadDocuments();
   return `
-    <div class="view">
-      <div class="page-tools">
-        <p class="page-tools__note">Signed-in users can open every reference PDF. The document master is a read-only library and is capped at ${MAX_REFERENCE_DOCUMENTS} documents.</p>
-        <div class="page-tools__actions">
-          <span class="lead-chip"><svg class="icon" aria-hidden="true"><use href="#i-document"/></svg>${REFERENCE_DOCUMENTS.length} of ${MAX_REFERENCE_DOCUMENTS} reference PDFs</span>
+    <div class="view masters-view">
+      <section class="masters-hero" aria-labelledby="document-master-hero-title">
+        <div class="masters-hero__copy">
+          <h1 class="masters-hero__title" id="document-master-hero-title">Inventory Masters</h1>
+          <p class="masters-hero__sub">Document master for SCI and GRN forms. Record each document number, upload the signed PDF, and keep every reference with the rest of the inventory masters.</p>
         </div>
-      </div>
-
-      <section class="doc-summary" aria-label="Document master summary">
-        <div class="doc-summary__cell"><span>Reference PDFs</span><strong>${REFERENCE_DOCUMENTS.length}</strong><em>limit ${MAX_REFERENCE_DOCUMENTS} documents</em></div>
-        <div class="doc-summary__cell"><span>Categories</span><strong>${categories}</strong><em>guides, procedures, references</em></div>
-        <div class="doc-summary__cell"><span>Pages</span><strong>${pages}</strong><em>across the library</em></div>
-        <div class="doc-summary__cell"><span>Format</span><strong>PDF</strong><em>opens in a new tab</em></div>
+        <div class="masters-hero__actions">
+          <button class="btn btn--secondary" type="button" data-action="export-documents">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export
+          </button>
+          <button class="btn btn--primary" type="button" data-action="add-document">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add Document
+          </button>
+        </div>
       </section>
 
-      <section class="panel docs-panel" aria-label="Document master list">
-        <header class="panel__head">
-          <div>
-            <h2 class="panel__title">Reference library</h2>
-            <p class="panel__sub">Guides and quick references for receiving, dispatching, counting, and master data. Only the six listed PDFs are part of this library.</p>
+      <section class="masters-panel" aria-labelledby="document-master-title">
+        <header class="masters-panel__head">
+          <div class="masters-panel__identity">
+            <span class="masters-tag" id="document-master-title">Document Master</span>
           </div>
-          <span class="lead-chip"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Read-only</span>
+          <div class="masters-panel__actions">
+            <span class="masters-count" id="document-master-count">${records.length} ${plural(records.length, "document")}</span>
+          </div>
         </header>
-        ${REFERENCE_DOCUMENTS.length ? `
-          <div class="doc-grid">${REFERENCE_DOCUMENTS.map(documentCardMarkup).join("")}</div>
-        ` : `
-          <div class="empty-state">
-            <div class="empty-state__icon"><svg class="icon" aria-hidden="true"><use href="#i-document"/></svg></div>
-            <h3>No reference documents yet</h3>
-            <p>Add the reference PDFs to the library, then publish this section.</p>
-          </div>
-        `}
-        <div class="table-foot">
-          <span>Showing <b>${REFERENCE_DOCUMENTS.length}</b> of ${MAX_REFERENCE_DOCUMENTS} reference PDFs</span>
-          <span class="table-foot__right"><span class="foot-note">Reference PDFs open in a new tab</span></span>
+        <div class="masters-table-wrap">
+          <table class="masters-table document-table">
+            <thead>
+              <tr>
+                <th scope="col">Document</th>
+                <th scope="col" class="document-table__no-col">Doc No.</th>
+                <th scope="col" class="document-table__pdf-col">PDF</th>
+                <th scope="col" class="masters-table__actions"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="document-master-rows"></tbody>
+          </table>
         </div>
       </section>
     </div>`;
+}
+
+function renderDocumentRows() {
+  const rows = document.getElementById("document-master-rows");
+  const count = document.getElementById("document-master-count");
+  if (!rows) return;
+  const records = loadDocuments();
+  rows.innerHTML = records.length
+    ? records.map(documentRowMarkup).join("")
+    : `<tr class="masters-table__empty"><td colspan="4">No documents yet. Use Add Document to create the first one.</td></tr>`;
+  if (count) count.textContent = `${records.length} ${plural(records.length, "document")}`;
+}
+
+function wireDocumentMasterPage() {
+  renderDocumentRows();
+  const rows = document.getElementById("document-master-rows");
+  if (!rows) return;
+  rows.addEventListener("change", (event) => {
+    const input = event.target.closest("[data-doc-file]");
+    if (!input) return;
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (file) uploadDocumentPdf(input.dataset.docFile, file);
+  });
+  rows.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    const input = event.target.closest("[data-doc-no]");
+    if (!input) return;
+    event.preventDefault();
+    saveDocumentNumber(input.dataset.docNo, input);
+  });
 }
 
 function sortedItemLines(item) {

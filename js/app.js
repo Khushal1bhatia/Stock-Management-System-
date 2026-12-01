@@ -180,6 +180,93 @@ function exportCentresCsv() {
   showToast("Centre master exported", `${centres.length} ${plural(centres.length, "centre")} written to CSV`);
 }
 
+function exportDocumentsCsv() {
+  const records = loadDocuments();
+  if (!records.length) {
+    showToast("Nothing to export", "Add a document before exporting the document master.", "error");
+    return;
+  }
+  const header = ["Document code", "Document name", "Description", "Doc No.", "PDF"];
+  const rows = records.map((record) => [
+    csvCell(record.code),
+    csvCell(record.name),
+    csvCell(record.description || ""),
+    csvCell(record.docNo || ""),
+    csvCell(record.fileName || "")
+  ].join(","));
+  const csv = `\ufeff${header.join(",")}\r\n${rows.join("\r\n")}\r\n`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `stockroom-document-master-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast("Document master exported", `${records.length} ${plural(records.length, "document")} written to CSV`);
+}
+
+function exportCatalogueCsv() {
+  const items = catalogueSorted(catalogueFiltered());
+  if (!items.length) {
+    showToast("Nothing to export", "Adjust the search so at least one item is visible.", "error");
+    return;
+  }
+  const header = ["Code", "Item name", "Standard name", "Description", "Category", "Subcategory", "Classification", "Sensitivity"];
+  const rows = items.map((item) => [
+    csvCell(item.code),
+    csvCell(item.name),
+    csvCell(item.standardName),
+    csvCell(item.description),
+    csvCell(item.category),
+    csvCell(item.subcategory),
+    csvCell(item.classification),
+    csvCell(item.sensitivity)
+  ].join(","));
+  const csv = `\ufeff${header.join(",")}\r\n${rows.join("\r\n")}\r\n`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `stockroom-item-catalogue-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  document.getElementById("catalogue-export")?.removeAttribute("open");
+  showToast("Item catalogue exported", `${items.length} ${plural(items.length, "item")} written to CSV`);
+}
+
+function exportPhysicalStockCsv() {
+  const data = physicalStockState.data;
+  if (!data) {
+    showToast("Register still loading", "Wait for the physical stock register to load, then export again.", "error");
+    return;
+  }
+  const rows = physicalStockFiltered();
+  if (!rows.length) {
+    showToast("Nothing to export", "Adjust the search or filters so at least one stock line is visible.", "error");
+    return;
+  }
+  const header = data.columns.map((column) => csvCell(column.label));
+  const lines = rows.map((row) => data.columns.map((column) => csvCell(row[column.key])).join(","));
+  const csv = `\ufeff${header.join(",")}\r\n${lines.join("\r\n")}\r\n`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `faridabad-physical-stock-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast("Item master exported", `${rows.length} ${plural(rows.length, "stock line")} written to CSV`);
+}
+
 /* ------------------------------------------------------------------ */
 /* Actions                                                            */
 /* ------------------------------------------------------------------ */
@@ -271,9 +358,126 @@ function confirmDeleteCentre(slug) {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* Document Master actions                                            */
+/* ------------------------------------------------------------------ */
+
+function saveDocumentNumber(id, inputElement = null) {
+  const record = documentById(id);
+  if (!record) return;
+  const input = inputElement || document.querySelector(`[data-doc-no="${CSS.escape(id)}"]`);
+  const value = input ? input.value.trim() : "";
+  if (!value) {
+    showToast("Doc No. required", `Enter the document number for ${record.code}.`, "error");
+    if (input) input.focus();
+    return;
+  }
+  updateDocumentDocNo(id, value);
+  showToast("Doc No. saved", `${record.code} · ${value}`);
+}
+
+function requestDocumentUpload(id) {
+  const input = document.querySelector(`[data-doc-file="${CSS.escape(id)}"]`);
+  if (input) input.click();
+}
+
+async function uploadDocumentPdf(id, file) {
+  const record = documentById(id);
+  if (!record) return;
+  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+  if (!isPdf) {
+    showToast("PDF required", "Choose a PDF file to upload.", "error");
+    return;
+  }
+  if (file.size > MAX_DOCUMENT_PDF_BYTES) {
+    showToast(
+      "PDF too large",
+      `Keep the upload under ${Math.round(MAX_DOCUMENT_PDF_BYTES / (1024 * 1024))} MB.`,
+      "error"
+    );
+    return;
+  }
+  try {
+    await saveDocumentPdf(id, file);
+    updateDocumentPdf(id, {
+      fileName: file.name,
+      fileType: file.type || "application/pdf",
+      fileSize: file.size
+    });
+    renderDocumentRows();
+    showToast("PDF uploaded", `${record.code} · ${file.name}`);
+  } catch (error) {
+    console.error("Could not store the PDF.", error);
+    showToast("PDF not saved", "This browser could not store the file. Try a smaller PDF.", "error");
+  }
+}
+
+async function openDocumentPdf(id) {
+  const record = documentById(id);
+  if (!record || !record.fileName) {
+    showToast("No PDF uploaded", "Upload a PDF for this document first.", "error");
+    return;
+  }
+  try {
+    const file = await readDocumentPdf(id);
+    if (!file) {
+      showToast("PDF missing", "The stored file could not be found. Upload it again.", "error");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) {
+    console.error("Could not open the stored PDF.", error);
+    showToast("PDF not available", "This browser could not read the stored file.", "error");
+  }
+}
+
+function confirmDeleteCatalogueItem(id) {
+  const item = catalogueItemById(id);
+  if (!item) return;
+  openConfirmDialog({
+    title: "Delete item?",
+    message: `“${item.code} — ${item.name}” will be removed from the item master catalogue. This cannot be undone.`,
+    label: "Delete item",
+    onConfirm: () => {
+      removeCatalogueItem(id);
+      renderCatalogueRows();
+      renderChrome();
+      showToast("Item deleted", `${item.code} · ${item.name}`, "info");
+    }
+  });
+}
+
+function confirmDeleteDocument(id) {
+  const record = documentById(id);
+  if (!record) return;
+  openConfirmDialog({
+    title: "Delete document?",
+    message: `“${record.code} — ${record.name}” will be removed from the document master${record.fileName ? " along with its uploaded PDF" : ""}. This cannot be undone.`,
+    label: "Delete document",
+    onConfirm: async () => {
+      removeDocument(id);
+      try {
+        await deleteDocumentPdf(id);
+      } catch (error) {
+        console.warn("Could not remove the stored PDF.", error);
+      }
+      renderDocumentRows();
+      showToast("Document deleted", `${record.code} · ${record.name}`, "info");
+    }
+  });
+}
+
 function handleAction(element) {
   const action = element.dataset.action;
-  const id = element.dataset.id;
+  const id = element.dataset.id || element.dataset.doc || "";
   if (!action) return;
 
   if (element.closest("#row-menu") && !["adjust-stock", "edit-product", "delete-product"].includes(action)) {
@@ -340,6 +544,24 @@ function handleAction(element) {
     case "export-centres":
       exportCentresCsv();
       break;
+    case "export-documents":
+      exportDocumentsCsv();
+      break;
+    case "add-document":
+      openDocumentDialog();
+      break;
+    case "save-document-no":
+      saveDocumentNumber(id);
+      break;
+    case "upload-document-pdf":
+      requestDocumentUpload(id);
+      break;
+    case "open-document-pdf":
+      openDocumentPdf(id);
+      break;
+    case "delete-document":
+      confirmDeleteDocument(id);
+      break;
     case "add-centre":
       openCentreDialog();
       break;
@@ -403,14 +625,72 @@ function handleAction(element) {
       }
       break;
     }
-    case "filter-items":
-      ui.items.status = element.dataset.status || "all";
-      renderItemsGrid();
+    case "item-page": {
+      const page = Number(element.dataset.page);
+      if (Number.isFinite(page) && page > 0) {
+        ui.items.page = Math.floor(page);
+        renderPhysicalStockGrid();
+      }
+      break;
+    }
+    case "export-items":
+      exportPhysicalStockCsv();
+      break;
+    case "retry-items":
+      retryPhysicalStockPage();
       break;
     case "clear-item-filters":
-      ui.items = { q: "", status: "all" };
+      ui.items = { q: "", place: "all", differences: false, page: 1 };
       render();
       setTimeout(() => document.getElementById("item-search")?.focus(), 20);
+      break;
+    case "catalogue-page": {
+      const page = Number(element.dataset.page);
+      if (Number.isFinite(page) && page > 0) {
+        ui.catalogue.page = Math.floor(page);
+        renderCatalogueRows();
+      }
+      break;
+    }
+    case "catalogue-sort": {
+      const sortKey = element.dataset.sort;
+      if (ui.catalogue.sort === sortKey) ui.catalogue.dir = ui.catalogue.dir === "asc" ? "desc" : "asc";
+      else {
+        ui.catalogue.sort = sortKey;
+        ui.catalogue.dir = "asc";
+      }
+      ui.catalogue.page = 1;
+      renderCatalogueRows();
+      break;
+    }
+    case "clear-catalogue-filters":
+      ui.catalogue = { q: "", letter: "", sort: "code", dir: "asc", page: 1, perPage: 50 };
+      render();
+      setTimeout(() => document.getElementById("catalogue-search")?.focus(), 20);
+      break;
+    case "export-catalogue":
+      exportCatalogueCsv();
+      break;
+    case "add-catalogue-item":
+      if (!itemCatalogueState.items) {
+        loadItemCatalogue()
+          .then(() => openCatalogueDialog())
+          .catch(() => showToast("Catalogue unavailable", "The item list could not be loaded.", "error"));
+      } else {
+        openCatalogueDialog();
+      }
+      break;
+    case "edit-catalogue-item":
+      openCatalogueDialog(id);
+      break;
+    case "delete-catalogue-item":
+      confirmDeleteCatalogueItem(id);
+      break;
+    case "retry-catalogue":
+      itemCataloguePromise = null;
+      itemCatalogueState.status = "idle";
+      itemCatalogueState.error = null;
+      loadCataloguePage();
       break;
     case "filter-departments":
       ui.departments.status = element.dataset.status || "all";
@@ -493,9 +773,24 @@ function wireDialogs() {
     });
   });
 
+  const documentForm = document.getElementById("document-form");
+  documentForm?.addEventListener("submit", submitDocumentForm);
+  ["input", "change"].forEach((eventName) => {
+    documentForm?.addEventListener(eventName, (event) => {
+      if (event.target?.name) clearFieldError(documentForm, event.target.name);
+    });
+  });
+
+  const catalogueForm = document.getElementById("catalogue-form");
+  catalogueForm?.addEventListener("submit", submitCatalogueForm);
+  ["input", "change"].forEach((eventName) => {
+    catalogueForm?.addEventListener(eventName, (event) => {
+      if (event.target?.name) clearFieldError(catalogueForm, event.target.name);
+    });
+  });
+
   const adjustForm = document.getElementById("adjust-form");
-  adjustForm?.addEventListener("submit", submitAdjustForm);
-  document.getElementById("adjust-qty")?.addEventListener("input", () => {
+  adjustForm?.addEventListener("submit", submitAdjustForm);  document.getElementById("adjust-qty")?.addEventListener("input", () => {
     clearFieldError(adjustForm, "qty");
     updateAdjustPreview();
   });
@@ -530,6 +825,9 @@ function wireGlobalEvents() {
     if (accountPanel && !accountPanel.hidden && !event.target.closest(".account-wrap")) closeAccountMenu();
     const rowMenu = document.getElementById("row-menu");
     if (rowMenu && !rowMenu.hidden && !event.target.closest("#row-menu") && !event.target.closest("[data-action='row-menu']")) closeRowMenu();
+
+    const catalogueExport = document.getElementById("catalogue-export");
+    if (catalogueExport && catalogueExport.open && !event.target.closest("#catalogue-export")) catalogueExport.removeAttribute("open");
 
     const actionElement = event.target.closest("[data-action]");
     if (!actionElement) return;
@@ -621,6 +919,28 @@ function setPlatformKeyHint() {
 
 let portalStarted = false;
 
+function prefetchPhysicalStock() {
+  const run = () => {
+    loadPhysicalStock().catch(() => {});
+  };
+  if ("requestIdleCallback" in window) {
+    window.requestIdleCallback(run, { timeout: 2000 });
+  } else {
+    setTimeout(run, 600);
+  }
+}
+
+function prefetchItemCatalogue() {
+  const run = () => {
+    loadItemCatalogue().catch(() => {});
+  };
+  if ("requestIdleCallback" in window) {
+    window.requestIdleCallback(run, { timeout: 2500 });
+  } else {
+    setTimeout(run, 900);
+  }
+}
+
 function startPortal() {
   if (portalStarted) return;
   portalStarted = true;
@@ -636,6 +956,8 @@ function startPortal() {
   wireDialogs();
   wireGlobalEvents();
   render();
+  prefetchPhysicalStock();
+  prefetchItemCatalogue();
 }
 
 function init() {

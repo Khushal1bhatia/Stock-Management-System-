@@ -755,67 +755,453 @@ function findItemBySlug(slug) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Document Master                                                    */
+/* Physical stock register                                            */
 /*                                                                    */
-/* A read-only library of six reference PDFs. The files live beside    */
-/* the portal under assets/documents so the workspace stays offline.  */
+/* Loaded on demand from data/physical-stock.json so the login screen  */
+/* stays light. The workbook's row order and values are preserved; the */
+/* table itself is read-only.                                         */
 /* ------------------------------------------------------------------ */
 
-const MAX_REFERENCE_DOCUMENTS = 6;
+const PHYSICAL_STOCK_URL = "data/physical-stock.json";
+const physicalStockState = { status: "idle", error: null, data: null };
+let physicalStockPromise = null;
 
-const REFERENCE_DOCUMENTS = [
+function hasPhysicalDifference(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return false;
+  return !/^(?:0+(?:\.0+)?|[-–—]+)$/.test(text);
+}
+
+function buildPhysicalStockStats(rows, places) {
+  const differenceRows = rows.filter((row) => row.differenceFlag);
+  const differencePlaces = new Set(differenceRows.map((row) => row.place));
+  return {
+    lines: rows.length,
+    places: places.length,
+    differences: differenceRows.length,
+    differencePlaces: differencePlaces.size,
+    remarks: rows.filter((row) => String(row.remarks || "").trim()).length
+  };
+}
+
+function loadPhysicalStock() {
+  if (physicalStockState.status === "ready") return Promise.resolve(physicalStockState.data);
+  if (physicalStockPromise) return physicalStockPromise;
+
+  physicalStockState.status = "loading";
+  physicalStockState.error = null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  physicalStockPromise = fetch(PHYSICAL_STOCK_URL, { signal: controller.signal })
+    .then((response) => {
+      if (!response.ok) throw new Error(`The stock register returned ${response.status}.`);
+      return response.json();
+    })
+    .then((payload) => {
+      const columns = Array.isArray(payload.columns) ? payload.columns : [];
+      const rows = (Array.isArray(payload.rows) ? payload.rows : []).map((cells, index) => {
+        const row = { index };
+        columns.forEach((column, columnIndex) => {
+          row[column.key] = cells[columnIndex] ?? "";
+        });
+        row.differenceFlag = hasPhysicalDifference(row.difference);
+        return row;
+      });
+      const places = Array.isArray(payload.places) && payload.places.length
+        ? payload.places.slice()
+        : Array.from(new Set(rows.map((row) => row.place))).sort((a, b) => a.localeCompare(b));
+      const data = {
+        meta: payload.meta || {},
+        columns,
+        places,
+        rows,
+        stats: buildPhysicalStockStats(rows, places)
+      };
+      physicalStockState.status = "ready";
+      physicalStockState.data = data;
+      return data;
+    })
+    .catch((error) => {
+      physicalStockState.status = "error";
+      physicalStockState.error = error.name === "AbortError"
+        ? new Error("The physical stock register took too long to load.")
+        : error;
+      physicalStockPromise = null;
+      throw physicalStockState.error;
+    })
+    .finally(() => clearTimeout(timeout));
+
+  return physicalStockPromise;
+}
+
+/* ------------------------------------------------------------------ */
+/* Item Master (catalogue)                                            */
+/*                                                                    */
+/* 1,637 unique item names from the Faridabad physical-stock workbook */
+/* become the shared catalogue. Codes are generated once, and edits   */
+/* persist in localStorage.                                           */
+/* ------------------------------------------------------------------ */
+
+const ITEM_CATALOGUE_URL = "data/item-catalogue.json";
+const ITEM_CATALOGUE_STORAGE_KEY = "stockroom.item-catalogue.v1";
+const CATALOGUE_PAGE_SIZES = [50, 100];
+const CATALOGUE_CLASSIFICATIONS = ["unclassified", "consumable", "durable", "fixed asset", "safety"];
+const CATALOGUE_SENSITIVITY = ["No", "Yes"];
+const CATALOGUE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+const itemCatalogueState = { status: "idle", error: null, items: null };
+let itemCataloguePromise = null;
+
+function normaliseCatalogueItem(item) {
+  return {
+    id: String(item.id),
+    code: String(item.code),
+    name: String(item.name),
+    standardName: String(item.standardName || ""),
+    description: String(item.description || ""),
+    category: String(item.category || ""),
+    subcategory: String(item.subcategory || ""),
+    classification: String(item.classification || "unclassified"),
+    sensitivity: item.sensitivity === "Yes" ? "Yes" : "No"
+  };
+}
+
+function validCatalogueItem(item) {
+  return Boolean(item)
+    && typeof item.id === "string"
+    && item.id.length > 0
+    && typeof item.code === "string"
+    && item.code.length > 0
+    && typeof item.name === "string"
+    && item.name.length > 0;
+}
+
+function readStoredCatalogue() {
+  try {
+    const raw = localStorage.getItem(ITEM_CATALOGUE_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed) && parsed.length && parsed.every(validCatalogueItem)) {
+      return parsed.map(normaliseCatalogueItem);
+    }
+  } catch (error) {
+    console.warn("Could not read the item catalogue.", error);
+  }
+  return null;
+}
+
+function saveItemCatalogue() {
+  try {
+    localStorage.setItem(ITEM_CATALOGUE_STORAGE_KEY, JSON.stringify(itemCatalogueState.items || []));
+  } catch (error) {
+    console.warn("Could not save the item catalogue.", error);
+  }
+}
+
+function loadItemCatalogue() {
+  if (itemCatalogueState.status === "ready") return Promise.resolve(itemCatalogueState.items);
+  if (itemCataloguePromise) return itemCataloguePromise;
+
+  const stored = readStoredCatalogue();
+  if (stored) {
+    itemCatalogueState.status = "ready";
+    itemCatalogueState.items = stored;
+    return Promise.resolve(stored);
+  }
+
+  itemCatalogueState.status = "loading";
+  itemCatalogueState.error = null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  itemCataloguePromise = fetch(ITEM_CATALOGUE_URL, { signal: controller.signal })
+    .then((response) => {
+      if (!response.ok) throw new Error(`The item catalogue returned ${response.status}.`);
+      return response.json();
+    })
+    .then((payload) => {
+      const items = (Array.isArray(payload.items) ? payload.items : [])
+        .filter(validCatalogueItem)
+        .map(normaliseCatalogueItem);
+      if (!items.length) throw new Error("The item catalogue is empty.");
+      itemCatalogueState.status = "ready";
+      itemCatalogueState.items = items;
+      saveItemCatalogue();
+      return items;
+    })
+    .catch((error) => {
+      itemCatalogueState.status = "error";
+      itemCatalogueState.error = error.name === "AbortError"
+        ? new Error("The item catalogue took too long to load.")
+        : error;
+      itemCataloguePromise = null;
+      throw itemCatalogueState.error;
+    })
+    .finally(() => clearTimeout(timeout));
+
+  return itemCataloguePromise;
+}
+
+function catalogueItems() {
+  return itemCatalogueState.items || [];
+}
+
+function catalogueItemById(id) {
+  return catalogueItems().find((item) => item.id === id) || null;
+}
+
+function nextItemCode() {
+  let highest = 0;
+  for (const item of catalogueItems()) {
+    const match = /^ITR-(\d+)$/.exec(item.code);
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  return `ITR-${String(highest + 1).padStart(4, "0")}`;
+}
+
+function createCatalogueItem(payload) {
+  const code = nextItemCode();
+  const item = {
+    id: `item-${code.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    code,
+    name: payload.name,
+    standardName: payload.standardName || "",
+    description: payload.description || "",
+    category: payload.category || "",
+    subcategory: payload.subcategory || "",
+    classification: payload.classification || "unclassified",
+    sensitivity: payload.sensitivity === "Yes" ? "Yes" : "No"
+  };
+  itemCatalogueState.items.push(item);
+  saveItemCatalogue();
+  return item;
+}
+
+function updateCatalogueItem(id, payload) {
+  const item = catalogueItemById(id);
+  if (!item) return null;
+  Object.assign(item, {
+    name: payload.name,
+    standardName: payload.standardName || "",
+    description: payload.description || "",
+    category: payload.category || "",
+    subcategory: payload.subcategory || "",
+    classification: payload.classification || "unclassified",
+    sensitivity: payload.sensitivity === "Yes" ? "Yes" : "No"
+  });
+  saveItemCatalogue();
+  return item;
+}
+
+function removeCatalogueItem(id) {
+  const items = catalogueItems();
+  const index = items.findIndex((item) => item.id === id);
+  if (index === -1) return null;
+  const [item] = items.splice(index, 1);
+  saveItemCatalogue();
+  return item;
+}
+
+function catalogueCategories() {
+  return [...new Set(catalogueItems().map((item) => item.category).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/* ------------------------------------------------------------------ */
+/* Document Master                                                    */
+/*                                                                    */
+/* The document numbers live in localStorage. Uploaded PDFs are kept  */
+/* in IndexedDB because a static portal has no server-side upload     */
+/* storage, and PDFs are too large for localStorage.                  */
+/* ------------------------------------------------------------------ */
+
+const DOCUMENT_STORAGE_KEY = "stockroom.documents.v1";
+const DOCUMENT_DB_NAME = "stockroom-documents";
+const DOCUMENT_DB_STORE = "pdfs";
+const MAX_DOCUMENT_PDF_BYTES = 20 * 1024 * 1024;
+
+const DOCUMENT_SEEDS = [
   {
-    title: "Stock Management System: User Guide",
-    slug: "stock-system-user-guide",
-    description: "Sign-in, workspace navigation, inventory controls, quick find, and access controls.",
-    category: "Guide",
-    fileName: "stock-system-user-guide.pdf",
-    pages: 1
+    id: "sci15",
+    code: "SCI15",
+    name: "Offer of Items / Material in Donation",
+    description: "",
+    docNo: "",
+    fileName: "",
+    fileType: "",
+    fileSize: 0,
+    uploadedAt: ""
   },
   {
-    title: "Receiving Stock: Quick Reference",
-    slug: "receiving-stock-quick-reference",
-    description: "Check a delivery, record a receipt, verify the new balance, and handle exceptions.",
-    category: "Procedure",
-    fileName: "receiving-stock-quick-reference.pdf",
-    pages: 1
-  },
-  {
-    title: "Dispatch and Issue: Quick Reference",
-    slug: "dispatch-issue-quick-reference",
-    description: "Confirm a request, issue stock, record the reference, and close out a dispatch.",
-    category: "Procedure",
-    fileName: "dispatch-issue-quick-reference.pdf",
-    pages: 1
-  },
-  {
-    title: "Physical Stock Counts: Quick Reference",
-    slug: "physical-stock-count-quick-reference",
-    description: "Prepare, count, record a physical count, investigate variances, and keep controls tight.",
-    category: "Procedure",
-    fileName: "physical-stock-count-quick-reference.pdf",
-    pages: 1
-  },
-  {
-    title: "Centre and Item Master: Reference",
-    slug: "centre-item-master-reference",
-    description: "How centre hierarchy, item requirements, coverage, shortfall, and health are calculated.",
-    category: "Reference",
-    fileName: "centre-item-master-reference.pdf",
-    pages: 1
-  },
-  {
-    title: "Roles, Permissions and Audit: Reference",
-    slug: "roles-permissions-audit-reference",
-    description: "Administrator and operator boundaries, server-side permissions, sessions, and what the audit trail records.",
-    category: "Reference",
-    fileName: "roles-permissions-audit-reference.pdf",
-    pages: 1
+    id: "sci34",
+    code: "SCI34",
+    name: "Sale Proceeds of Condemned / Surplus Items / Scrap Etc.",
+    description: "",
+    docNo: "",
+    fileName: "",
+    fileType: "",
+    fileSize: 0,
+    uploadedAt: ""
   }
 ];
 
-function referenceDocumentHref(document) {
-  return `assets/documents/${document.fileName}`;
+let documentRecords = null;
+let documentDbPromise = null;
+
+function documentSeedRecords() {
+  return DOCUMENT_SEEDS.map((record) => ({ ...record }));
+}
+
+function validDocumentRecord(record) {
+  return Boolean(record)
+    && typeof record.id === "string"
+    && record.id.length > 0
+    && typeof record.code === "string"
+    && typeof record.name === "string"
+    && typeof record.docNo === "string"
+    && typeof record.fileName === "string";
+}
+
+function loadDocuments() {
+  if (documentRecords) return documentRecords;
+  try {
+    const raw = localStorage.getItem(DOCUMENT_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed) && parsed.every(validDocumentRecord)) {
+      documentRecords = parsed;
+      return documentRecords;
+    }
+  } catch (error) {
+    console.warn("Could not read the document master.", error);
+  }
+  documentRecords = documentSeedRecords();
+  saveDocuments();
+  return documentRecords;
+}
+
+function saveDocuments() {
+  try {
+    localStorage.setItem(DOCUMENT_STORAGE_KEY, JSON.stringify(documentRecords || []));
+  } catch (error) {
+    console.warn("Could not save the document master.", error);
+  }
+}
+
+function documentById(id) {
+  return loadDocuments().find((record) => record.id === id) || null;
+}
+
+function nextDocumentId(code) {
+  const base = String(code || "document")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "document";
+  let id = base;
+  let suffix = 2;
+  while (documentById(id)) id = `${base}-${suffix++}`;
+  return id;
+}
+
+function createDocument({ code, name, description }) {
+  const records = loadDocuments();
+  const record = {
+    id: nextDocumentId(code),
+    code,
+    name,
+    description: description || "",
+    docNo: "",
+    fileName: "",
+    fileType: "",
+    fileSize: 0,
+    uploadedAt: ""
+  };
+  records.push(record);
+  saveDocuments();
+  return record;
+}
+
+function updateDocumentDocNo(id, docNo) {
+  const record = documentById(id);
+  if (!record) return null;
+  record.docNo = docNo;
+  saveDocuments();
+  return record;
+}
+
+function updateDocumentPdf(id, { fileName, fileType, fileSize }) {
+  const record = documentById(id);
+  if (!record) return null;
+  record.fileName = fileName;
+  record.fileType = fileType;
+  record.fileSize = fileSize;
+  record.uploadedAt = new Date().toISOString();
+  saveDocuments();
+  return record;
+}
+
+function removeDocument(id) {
+  const records = loadDocuments();
+  const index = records.findIndex((record) => record.id === id);
+  if (index === -1) return null;
+  const [record] = records.splice(index, 1);
+  saveDocuments();
+  return record;
+}
+
+function openDocumentDb() {
+  if (documentDbPromise) return documentDbPromise;
+  documentDbPromise = new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) {
+      reject(new Error("This browser cannot store PDF uploads."));
+      return;
+    }
+    const request = indexedDB.open(DOCUMENT_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(DOCUMENT_DB_STORE)) db.createObjectStore(DOCUMENT_DB_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => {
+      documentDbPromise = null;
+      reject(request.error || new Error("Could not open the PDF store."));
+    };
+  });
+  return documentDbPromise;
+}
+
+function withDocumentStore(mode, callback) {
+  return openDocumentDb().then((db) => new Promise((resolve, reject) => {
+    const transaction = db.transaction(DOCUMENT_DB_STORE, mode);
+    const store = transaction.objectStore(DOCUMENT_DB_STORE);
+    try {
+      callback(store);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error || new Error("The PDF store request failed."));
+    transaction.onabort = () => reject(transaction.error || new Error("The PDF store request was cancelled."));
+  }));
+}
+
+function saveDocumentPdf(id, file) {
+  return withDocumentStore("readwrite", (store) => store.put(file, id));
+}
+
+function readDocumentPdf(id) {
+  return openDocumentDb().then((db) => new Promise((resolve, reject) => {
+    const transaction = db.transaction(DOCUMENT_DB_STORE, "readonly");
+    const request = transaction.objectStore(DOCUMENT_DB_STORE).get(id);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error("Could not read the stored PDF."));
+  }));
+}
+
+function deleteDocumentPdf(id) {
+  return withDocumentStore("readwrite", (store) => store.delete(id));
 }
 
 /* ------------------------------------------------------------------ */
@@ -957,7 +1343,8 @@ const ui = {
   itemSlug: null,
   departmentSlug: null,
   centres: { q: "", status: "all", type: "all", sort: "name", dir: "asc" },
-  items: { q: "", status: "all" },
+  items: { q: "", place: "all", differences: false, page: 1 },
+  catalogue: { q: "", letter: "", sort: "code", dir: "asc", page: 1, perPage: 50 },
   departments: { q: "", status: "all" },
   inventory: { q: "", category: "all", supplier: "all", status: "all", sort: "name", dir: "asc" },
   movements: { q: "", type: "all" },
@@ -1130,7 +1517,7 @@ function attentionSummary() {
 /* Chrome, routing, toasts                                            */
 /* ------------------------------------------------------------------ */
 
-const PAGE_TITLES = { overview: "Overview", inventory: "Inventory", movements: "Movements", suppliers: "Suppliers", departments: "Departments", centres: "Centre Master", items: "Item Master", documents: "Document Master" };
+const PAGE_TITLES = { overview: "Overview", inventory: "Inventory", movements: "Movements", suppliers: "Suppliers", departments: "Departments", centres: "Centre Master", items: "Item Master", "physical-stock": "Physical Stock", documents: "Document Master" };
 
 const MASTER_ROUTES = new Set(["centres", "items", "documents"]);
 let mastersMenu = { route: null, open: false };
@@ -1295,15 +1682,30 @@ function pageSubtitle() {
   }
   if (ui.route === "items") {
     const item = currentItem();
-    if (ui.itemSlug && !item) return "That item is not in the master catalogue";
-    if (item) {
+    if (ui.itemSlug) {
+      if (!item) return "That item is not in the master catalogue";
       return `${money(item.cost, 2)} unit cost · ${item.shortCentreCount} of ${item.lines.length} locations need stock`;
     }
-    return `${ITEM_STATS.total} items · ${ITEM_STATS.withNeeds} need stock · ${num(ITEM_STATS.shortfallUnits)} units short`;
+    const items = catalogueItems();
+    if (!items.length) return "Item catalogue with auto-generated codes · loading";
+    const categories = catalogueCategories().length;
+    const sensitive = items.filter((entry) => entry.sensitivity === "Yes").length;
+    return `${num(items.length)} items · ${num(categories)} ${plural(categories, "category", "categories")} · ${num(sensitive)} sensitive`;
+  }
+  if (ui.route === "physical-stock") {
+    const stock = physicalStockState;
+    if (stock.data) {
+      const stats = stock.data.stats;
+      return `${num(stats.lines)} stock lines · ${stats.places} Satsang Places · ${stats.differences} differences`;
+    }
+    if (stock.status === "error") return "The physical stock register could not be loaded";
+    return "Physical stock register for Faridabad Area · loading";
   }
   if (ui.route === "documents") {
-    const categories = new Set(REFERENCE_DOCUMENTS.map((document) => document.category)).size;
-    return `${REFERENCE_DOCUMENTS.length} reference PDFs · ${categories} ${plural(categories, "category", "categories")} · read-only library`;
+    const records = loadDocuments();
+    const numbered = records.filter((record) => record.docNo).length;
+    const withPdf = records.filter((record) => record.fileName).length;
+    return `${records.length} ${plural(records.length, "document")} · ${numbered} numbered · ${withPdf} PDF${withPdf === 1 ? "" : "s"}`;
   }
   const stats = getStats();
   if (ui.route === "inventory") {
@@ -1430,6 +1832,7 @@ function render() {
   else if (ui.route === "departments") app.innerHTML = ui.departmentSlug ? departmentDetailTemplate() : departmentsTemplate();
   else if (ui.route === "centres") app.innerHTML = ui.centreSlug ? centreDetailTemplate() : centresTemplate();
   else if (ui.route === "items") app.innerHTML = ui.itemSlug ? itemDetailTemplate() : itemsTemplate();
+  else if (ui.route === "physical-stock") app.innerHTML = physicalStockTemplate();
   else if (ui.route === "documents") app.innerHTML = documentsTemplate();
   afterRender();
 }
@@ -1441,6 +1844,8 @@ function afterRender() {
   if (ui.route === "centres" && !ui.centreSlug) wireCentreMasterPage();
   if (ui.route === "overview") wireCentres();
   if (ui.route === "items" && !ui.itemSlug) wireItems();
+  if (ui.route === "physical-stock") wirePhysicalStock();
+  if (ui.route === "documents") wireDocumentMasterPage();
   if (ui.flashProductId) {
     const row = document.querySelector(`tr[data-id="${CSS.escape(ui.flashProductId)}"]`);
     if (row) {

@@ -549,6 +549,123 @@
     </form>
   </dialog>
 
+  <!-- Item master -->
+  <dialog id="catalogue-dialog" class="dialog" aria-labelledby="catalogue-dialog-title">
+    <form id="catalogue-form" class="dialog__card" novalidate>
+      <header class="dialog__head">
+        <div>
+          <h2 id="catalogue-dialog-title">Add item</h2>
+          <p id="catalogue-dialog-sub">Create a catalogue item. The code is generated automatically.</p>
+        </div>
+        <button class="icon-btn icon-btn--small" type="button" data-action="close-dialog" aria-label="Close dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="dialog__body">
+        <input type="hidden" name="id" />
+        <div class="form-grid">
+          <div class="field">
+            <label for="catalogue-code">Code</label>
+            <input class="input input--mono input--readonly" id="catalogue-code" name="code" type="text" readonly aria-readonly="true" tabindex="-1" />
+            <span class="field-hint">Auto-generated and fixed after creation.</span>
+          </div>
+          <div class="field">
+            <label for="catalogue-name">Item name</label>
+            <input class="input" id="catalogue-name" name="name" type="text" autocomplete="off" maxlength="100" required placeholder='e.g. 55" LED TV with cardboard box' />
+            <span class="field-error" data-error-for="name"></span>
+          </div>
+          <div class="field">
+            <label for="catalogue-standard-name">Standard name</label>
+            <input class="input" id="catalogue-standard-name" name="standardName" type="text" autocomplete="off" maxlength="100" placeholder="Optional standard label" />
+            <span class="field-error" data-error-for="standardName"></span>
+          </div>
+          <div class="field">
+            <label for="catalogue-subcategory">Subcategory</label>
+            <input class="input" id="catalogue-subcategory" name="subcategory" type="text" autocomplete="off" maxlength="60" placeholder="e.g. Electronics" />
+            <span class="field-error" data-error-for="subcategory"></span>
+          </div>
+          <div class="field field--full">
+            <label for="catalogue-description">Description</label>
+            <input class="input" id="catalogue-description" name="description" type="text" autocomplete="off" maxlength="240" placeholder="Short description of the item" />
+            <span class="field-error" data-error-for="description"></span>
+          </div>
+          <div class="field">
+            <label for="catalogue-category">Category</label>
+            <input class="input" id="catalogue-category" name="category" type="text" autocomplete="off" maxlength="60" placeholder="e.g. Electronics" />
+            <span class="field-error" data-error-for="category"></span>
+          </div>
+          <div class="field">
+            <label for="catalogue-classification">Classification</label>
+            <div class="select-wrap">
+              <select class="input" id="catalogue-classification" name="classification">
+                <option value="unclassified">unclassified</option>
+                <option value="consumable">consumable</option>
+                <option value="durable">durable</option>
+                <option value="fixed asset">fixed asset</option>
+                <option value="safety">safety</option>
+              </select>
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </div>
+            <span class="field-error" data-error-for="classification"></span>
+          </div>
+          <div class="field">
+            <label for="catalogue-sensitivity">Sensitivity</label>
+            <div class="select-wrap">
+              <select class="input" id="catalogue-sensitivity" name="sensitivity">
+                <option value="No">No</option>
+                <option value="Yes">Yes</option>
+              </select>
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </div>
+            <span class="field-error" data-error-for="sensitivity"></span>
+          </div>
+        </div>
+      </div>
+      <footer class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-action="close-dialog">Cancel</button>
+        <button class="btn btn--primary" type="submit" id="catalogue-submit">Add item</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Document master -->
+  <dialog id="document-dialog" class="dialog" aria-labelledby="document-dialog-title">
+    <form id="document-form" class="dialog__card" novalidate>
+      <header class="dialog__head">
+        <div>
+          <h2 id="document-dialog-title">Add Document</h2>
+          <p id="document-dialog-sub">Create a document entry for an SCI or GRN form.</p>
+        </div>
+        <button class="icon-btn icon-btn--small" type="button" data-action="close-dialog" aria-label="Close dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </header>
+      <div class="dialog__body">
+        <div class="form-grid">
+          <div class="field">
+            <label for="document-code">Document code</label>
+            <input class="input input--mono" id="document-code" name="code" type="text" autocomplete="off" maxlength="16" required placeholder="e.g. SCI15" />
+            <span class="field-error" data-error-for="code"></span>
+          </div>
+          <div class="field">
+            <label for="document-name">Document name</label>
+            <input class="input" id="document-name" name="name" type="text" autocomplete="off" maxlength="120" required placeholder="e.g. Offer of Items" />
+            <span class="field-error" data-error-for="name"></span>
+          </div>
+          <div class="field field--full">
+            <label for="document-description">Description (optional)</label>
+            <textarea class="input" id="document-description" name="description" rows="3" maxlength="240" placeholder="Short note about when this document is used."></textarea>
+            <span class="field-error" data-error-for="description"></span>
+          </div>
+        </div>
+      </div>
+      <footer class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-action="close-dialog">Cancel</button>
+        <button class="btn btn--primary" type="submit" id="document-submit">Add Document</button>
+      </footer>
+    </form>
+  </dialog>
+
   <!-- Stock movement -->
   <dialog id="adjust-dialog" class="dialog" aria-labelledby="adjust-dialog-title">
     <form id="adjust-form" class="dialog__card" novalidate>

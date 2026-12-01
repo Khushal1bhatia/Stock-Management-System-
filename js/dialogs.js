@@ -646,6 +646,183 @@ function submitCentreForm(event) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Item catalogue dialog                                              */
+/* ------------------------------------------------------------------ */
+
+function openCatalogueDialog(id = null) {
+  const form = document.getElementById("catalogue-form");
+  const dialog = document.getElementById("catalogue-dialog");
+  if (!form || !dialog) return;
+  const item = id ? catalogueItemById(id) : null;
+  if (id && !item) return;
+
+  form.reset();
+  clearFormErrors(form);
+  form.elements.id.value = item ? item.id : "";
+  form.elements.code.value = item ? item.code : nextItemCode();
+  form.elements.name.value = item ? item.name : "";
+  form.elements.standardName.value = item ? item.standardName : "";
+  form.elements.description.value = item ? item.description : "";
+  form.elements.category.value = item ? item.category : "";
+  form.elements.subcategory.value = item ? item.subcategory : "";
+  form.elements.classification.value = item ? item.classification : "unclassified";
+  form.elements.sensitivity.value = item ? item.sensitivity : "No";
+
+  document.getElementById("catalogue-dialog-title").textContent = item ? "Edit item" : "Add item";
+  document.getElementById("catalogue-dialog-sub").textContent = item
+    ? "Update the item master record. The code stays fixed after creation."
+    : "Create a catalogue item. The code is generated automatically.";
+  document.getElementById("catalogue-submit").textContent = item ? "Save changes" : "Add item";
+
+  showDialog(dialog);
+  setTimeout(() => form.elements.name.focus(), 40);
+}
+
+function validateCatalogueForm(form) {
+  clearFormErrors(form);
+  let valid = true;
+  const name = form.elements.name.value.trim();
+  const standardName = form.elements.standardName.value.trim();
+  const description = form.elements.description.value.trim();
+  const category = form.elements.category.value.trim();
+  const subcategory = form.elements.subcategory.value.trim();
+  const classification = form.elements.classification.value;
+  const sensitivity = form.elements.sensitivity.value;
+
+  if (!name) {
+    setFieldError(form, "name", "Add the item name.");
+    valid = false;
+  } else if (name.length > 100) {
+    setFieldError(form, "name", "Keep the item name under 100 characters.");
+    valid = false;
+  }
+
+  if (standardName.length > 100) {
+    setFieldError(form, "standardName", "Keep the standard name under 100 characters.");
+    valid = false;
+  }
+
+  if (description.length > 240) {
+    setFieldError(form, "description", "Keep the description under 240 characters.");
+    valid = false;
+  }
+
+  if (category.length > 60) {
+    setFieldError(form, "category", "Keep the category under 60 characters.");
+    valid = false;
+  }
+
+  if (subcategory.length > 60) {
+    setFieldError(form, "subcategory", "Keep the subcategory under 60 characters.");
+    valid = false;
+  }
+
+  if (!CATALOGUE_CLASSIFICATIONS.includes(classification)) {
+    setFieldError(form, "classification", "Choose a classification.");
+    valid = false;
+  }
+
+  if (!CATALOGUE_SENSITIVITY.includes(sensitivity)) {
+    setFieldError(form, "sensitivity", "Choose a sensitivity.");
+    valid = false;
+  }
+
+  if (!valid) focusFirstError(form);
+  return valid;
+}
+
+function submitCatalogueForm(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!validateCatalogueForm(form)) return;
+
+  const id = form.elements.id.value;
+  const payload = {
+    name: form.elements.name.value.trim(),
+    standardName: form.elements.standardName.value.trim(),
+    description: form.elements.description.value.trim(),
+    category: form.elements.category.value.trim(),
+    subcategory: form.elements.subcategory.value.trim(),
+    classification: form.elements.classification.value,
+    sensitivity: form.elements.sensitivity.value
+  };
+  const item = id ? updateCatalogueItem(id, payload) : createCatalogueItem(payload);
+  if (!item) {
+    showToast("Could not save item", "The catalogue record no longer exists.", "error");
+    return;
+  }
+
+  closeDialog(document.getElementById("catalogue-dialog"));
+  renderCatalogueRows();
+  renderChrome();
+  showToast(id ? "Item updated" : "Item added", `${item.code} · ${item.name}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Document dialog                                                    */
+/* ------------------------------------------------------------------ */
+
+function openDocumentDialog() {
+  const form = document.getElementById("document-form");
+  const dialog = document.getElementById("document-dialog");
+  if (!form || !dialog) return;
+  form.reset();
+  clearFormErrors(form);
+  showDialog(dialog);
+  setTimeout(() => form.elements.code.focus(), 40);
+}
+
+function validateDocumentForm(form) {
+  clearFormErrors(form);
+  let valid = true;
+  const code = form.elements.code.value.trim();
+  const name = form.elements.name.value.trim();
+  const description = form.elements.description.value.trim();
+
+  if (!code) {
+    setFieldError(form, "code", "Add a document code, for example SCI15.");
+    valid = false;
+  } else if (code.length > 16) {
+    setFieldError(form, "code", "Keep the document code under 16 characters.");
+    valid = false;
+  } else if (loadDocuments().some((record) => record.code.toLowerCase() === code.toLowerCase())) {
+    setFieldError(form, "code", "This document code is already in the master.");
+    valid = false;
+  }
+
+  if (!name) {
+    setFieldError(form, "name", "Add the document name.");
+    valid = false;
+  } else if (name.length > 120) {
+    setFieldError(form, "name", "Keep the document name under 120 characters.");
+    valid = false;
+  }
+
+  if (description.length > 240) {
+    setFieldError(form, "description", "Keep the description under 240 characters.");
+    valid = false;
+  }
+
+  if (!valid) focusFirstError(form);
+  return valid;
+}
+
+function submitDocumentForm(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!validateDocumentForm(form)) return;
+
+  const record = createDocument({
+    code: form.elements.code.value.trim().toUpperCase(),
+    name: form.elements.name.value.trim(),
+    description: form.elements.description.value.trim()
+  });
+  closeDialog(document.getElementById("document-dialog"));
+  renderDocumentRows();
+  showToast("Document added", `${record.code} · ${record.name}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Confirmation                                                       */
 /* ------------------------------------------------------------------ */
 
