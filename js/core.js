@@ -847,8 +847,13 @@ function loadPhysicalStock() {
 const ITEM_CATALOGUE_URL = "data/item-catalogue.json";
 const ITEM_CATALOGUE_STORAGE_KEY = "stockroom.item-catalogue.v1";
 const CATALOGUE_PAGE_SIZES = [50, 100];
-const CATALOGUE_CLASSIFICATIONS = ["unclassified", "consumable", "durable", "fixed asset", "safety"];
+const CATALOGUE_CLASSIFICATIONS = ["Capital", "General", "Av"];
 const CATALOGUE_SENSITIVITY = ["No", "Yes"];
+
+function normaliseClassification(value) {
+  const text = String(value || "");
+  return CATALOGUE_CLASSIFICATIONS.includes(text) ? text : "General";
+}
 const CATALOGUE_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 const itemCatalogueState = { status: "idle", error: null, items: null };
@@ -863,8 +868,9 @@ function normaliseCatalogueItem(item) {
     description: String(item.description || ""),
     category: String(item.category || ""),
     subcategory: String(item.subcategory || ""),
-    classification: String(item.classification || "unclassified"),
-    sensitivity: item.sensitivity === "Yes" ? "Yes" : "No"
+    classification: normaliseClassification(item.classification),
+    sensitivity: item.sensitivity === "Yes" ? "Yes" : "No",
+    remark: String(item.remark || "")
   };
 }
 
@@ -971,8 +977,9 @@ function createCatalogueItem(payload) {
     description: payload.description || "",
     category: payload.category || "",
     subcategory: payload.subcategory || "",
-    classification: payload.classification || "unclassified",
-    sensitivity: payload.sensitivity === "Yes" ? "Yes" : "No"
+    classification: normaliseClassification(payload.classification),
+    sensitivity: payload.sensitivity === "Yes" ? "Yes" : "No",
+    remark: payload.remark || ""
   };
   itemCatalogueState.items.push(item);
   saveItemCatalogue();
@@ -988,8 +995,9 @@ function updateCatalogueItem(id, payload) {
     description: payload.description || "",
     category: payload.category || "",
     subcategory: payload.subcategory || "",
-    classification: payload.classification || "unclassified",
-    sensitivity: payload.sensitivity === "Yes" ? "Yes" : "No"
+    classification: normaliseClassification(payload.classification),
+    sensitivity: payload.sensitivity === "Yes" ? "Yes" : "No",
+    remark: payload.remark || ""
   });
   saveItemCatalogue();
   return item;

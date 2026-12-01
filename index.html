@@ -598,11 +598,9 @@
             <label for="catalogue-classification">Classification</label>
             <div class="select-wrap">
               <select class="input" id="catalogue-classification" name="classification">
-                <option value="unclassified">unclassified</option>
-                <option value="consumable">consumable</option>
-                <option value="durable">durable</option>
-                <option value="fixed asset">fixed asset</option>
-                <option value="safety">safety</option>
+                <option value="Capital">Capital</option>
+                <option value="General" selected>General</option>
+                <option value="Av">Av</option>
               </select>
               <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
             </div>
@@ -618,6 +616,11 @@
               <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
             </div>
             <span class="field-error" data-error-for="sensitivity"></span>
+          </div>
+          <div class="field">
+            <label for="catalogue-remark">Remark</label>
+            <input class="input" id="catalogue-remark" name="remark" type="text" autocomplete="off" maxlength="240" placeholder="Optional note" />
+            <span class="field-error" data-error-for="remark"></span>
           </div>
         </div>
       </div>

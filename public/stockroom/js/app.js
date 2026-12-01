@@ -214,7 +214,7 @@ function exportCatalogueCsv() {
     showToast("Nothing to export", "Adjust the search so at least one item is visible.", "error");
     return;
   }
-  const header = ["Code", "Item name", "Standard name", "Description", "Category", "Subcategory", "Classification", "Sensitivity"];
+  const header = ["Code", "Item name", "Standard name", "Description", "Category", "Subcategory", "Classification", "Sensitivity", "Remark"];
   const rows = items.map((item) => [
     csvCell(item.code),
     csvCell(item.name),
@@ -223,7 +223,8 @@ function exportCatalogueCsv() {
     csvCell(item.category),
     csvCell(item.subcategory),
     csvCell(item.classification),
-    csvCell(item.sensitivity)
+    csvCell(item.sensitivity),
+    csvCell(item.remark)
   ].join(","));
   const csv = `\ufeff${header.join(",")}\r\n${rows.join("\r\n")}\r\n`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });

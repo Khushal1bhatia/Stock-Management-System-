@@ -1466,7 +1466,8 @@ function catalogueFiltered() {
       item.category,
       item.subcategory,
       item.classification,
-      item.sensitivity
+      item.sensitivity,
+      item.remark
     ].join(" ").toLowerCase().includes(query);
   });
 }
@@ -1499,6 +1500,7 @@ function catalogueRowMarkup(item) {
       <td>${catalogueCell(item.subcategory)}</td>
       <td>${catalogueCell(item.classification)}</td>
       <td>${catalogueCell(item.sensitivity)}</td>
+      <td>${catalogueCell(item.remark)}</td>
       <td>
         <span class="catalogue-row-actions">
           <button class="catalogue-row-btn" type="button" data-action="edit-catalogue-item" data-id="${esc(item.id)}">Edit</button>
@@ -1586,11 +1588,12 @@ function itemsTemplate() {
                 <th scope="col">${catalogueSortMarkup("Subcategory", "subcategory")}</th>
                 <th scope="col">${catalogueSortMarkup("Classification", "classification")}</th>
                 <th scope="col">${catalogueSortMarkup("Sensitivity", "sensitivity")}</th>
+                <th scope="col">${catalogueSortMarkup("Remark", "remark")}</th>
                 <th scope="col" class="catalogue-col-actions"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody id="catalogue-rows">
-              <tr class="masters-table__empty"><td colspan="9">Loading item catalogue…</td></tr>
+              <tr class="masters-table__empty"><td colspan="10">Loading item catalogue…</td></tr>
             </tbody>
           </table>
         </div>
@@ -1612,7 +1615,7 @@ function renderCatalogueRows() {
   if (itemCatalogueState.status === "error") {
     tbody.innerHTML = `
       <tr class="masters-table__empty">
-        <td colspan="9">Could not load the item catalogue.
+        <td colspan="10">Could not load the item catalogue.
           <button class="item-master__empty-action" type="button" data-action="retry-catalogue">Try again</button>
         </td>
       </tr>`;
@@ -1623,7 +1626,7 @@ function renderCatalogueRows() {
   }
 
   if (!itemCatalogueState.items) {
-    tbody.innerHTML = `<tr class="masters-table__empty"><td colspan="9">Loading item catalogue…</td></tr>`;
+    tbody.innerHTML = `<tr class="masters-table__empty"><td colspan="10">Loading item catalogue…</td></tr>`;
     return;
   }
 
@@ -1637,7 +1640,7 @@ function renderCatalogueRows() {
 
   tbody.innerHTML = visible.length
     ? visible.map(catalogueRowMarkup).join("")
-    : `<tr class="masters-table__empty"><td colspan="9">No items match this view. Try a different search, or clear the filters.</td></tr>`;
+    : `<tr class="masters-table__empty"><td colspan="10">No items match this view. Try a different search, or clear the filters.</td></tr>`;
 
   if (entries) entries.innerHTML = `<b>${num(rows.length)}</b> of ${num(all.length)} items`;
   if (footCount) {

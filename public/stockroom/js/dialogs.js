@@ -665,8 +665,9 @@ function openCatalogueDialog(id = null) {
   form.elements.description.value = item ? item.description : "";
   form.elements.category.value = item ? item.category : "";
   form.elements.subcategory.value = item ? item.subcategory : "";
-  form.elements.classification.value = item ? item.classification : "unclassified";
+  form.elements.classification.value = item ? item.classification : "General";
   form.elements.sensitivity.value = item ? item.sensitivity : "No";
+  form.elements.remark.value = item ? item.remark : "";
 
   document.getElementById("catalogue-dialog-title").textContent = item ? "Edit item" : "Add item";
   document.getElementById("catalogue-dialog-sub").textContent = item
@@ -688,6 +689,7 @@ function validateCatalogueForm(form) {
   const subcategory = form.elements.subcategory.value.trim();
   const classification = form.elements.classification.value;
   const sensitivity = form.elements.sensitivity.value;
+  const remark = form.elements.remark.value.trim();
 
   if (!name) {
     setFieldError(form, "name", "Add the item name.");
@@ -727,6 +729,11 @@ function validateCatalogueForm(form) {
     valid = false;
   }
 
+  if (remark.length > 240) {
+    setFieldError(form, "remark", "Keep the remark under 240 characters.");
+    valid = false;
+  }
+
   if (!valid) focusFirstError(form);
   return valid;
 }
@@ -744,7 +751,8 @@ function submitCatalogueForm(event) {
     category: form.elements.category.value.trim(),
     subcategory: form.elements.subcategory.value.trim(),
     classification: form.elements.classification.value,
-    sensitivity: form.elements.sensitivity.value
+    sensitivity: form.elements.sensitivity.value,
+    remark: form.elements.remark.value.trim()
   };
   const item = id ? updateCatalogueItem(id, payload) : createCatalogueItem(payload);
   if (!item) {
