@@ -188,6 +188,10 @@ function actorName() {
   return currentUser ? currentUser.name : "Unknown user";
 }
 
+function actorCode() {
+  return currentUser ? currentUser.username : "";
+}
+
 function createUser(payload) {
   if (!canManageUsers()) return { error: "Only a superadmin or admin can create users." };
   const account = normaliseUser(payload);

@@ -5,7 +5,7 @@
    Data lives in localStorage. No network, no accounts.
 ------------------------------------------------------------------- */
 
-const STORAGE_KEY = "stockroom.state.v2";
+const STORAGE_KEY = "stockroom.state.v3";
 const LOCK_STORAGE_KEY = "stockroom.locks.v1";
 const THEME_STORAGE_KEY = "stockroom.theme.v1";
 const CENTRE_STORAGE_KEY = "stockroom.centres.v1";
@@ -133,6 +133,12 @@ const PRODUCT_SEEDS = [
   { id: "p-itr-1153", name: "Printer", sku: "ITR-1153", category: "Office", supplier: "Atlas Goods", unit: "pcs", cost: 8500, price: 12999, stock: 7, reorder: 4 }
 ];
 
+const MOVEMENT_USER_CODES = {
+  "Khushal Bhatia.1": "aso.admin",
+  "ASO": "aso.user",
+  "ASO Viewer": "aso.viewer"
+};
+
 function seedState() {
   const byId = Object.fromEntries(PRODUCT_SEEDS.map((p) => [p.id, p]));
   const products = PRODUCT_SEEDS.map((p, index) => ({
@@ -143,13 +149,13 @@ function seedState() {
   const movementSeeds = [
     ["p-itr-0094", "in", 8, 2.2, "PO-2481", "LED TV delivery", "Khushal Bhatia.1"],
     ["p-itr-0099", "out", -2, 3.5, "SO-8821", "Issued to audio team", "ASO"],
-    ["p-itr-0357", "out", -12, 5.2, "SO-8820", "Satsang seating", "Nina Patel"],
+    ["p-itr-0357", "out", -12, 5.2, "SO-8820", "Satsang seating", "ASO Viewer"],
     ["p-itr-0359", "in", 20, 6.8, "PO-2479", "Cushioned chair restock", "Khushal Bhatia.1"],
     ["p-itr-0335", "out", -3, 8.9, "SO-8817", "Hall fan replacement", "ASO"],
     ["p-itr-0907", "in", 15, 21.5, "PO-2478", "Mattress restock", "Khushal Bhatia.1"],
-    ["p-itr-0298", "out", -6, 25.8, "SO-8814", "Housekeeping issue", "Nina Patel"],
+    ["p-itr-0298", "out", -6, 25.8, "SO-8814", "Housekeeping issue", "ASO Viewer"],
     ["p-itr-0530", "in", 4, 30.2, "PO-2476", "Kitchen stove set", "Khushal Bhatia.1"],
-    ["p-itr-0957", "out", -1, 32.9, "SO-8810", "Kitchen issue", "Nina Patel"],
+    ["p-itr-0957", "out", -1, 32.9, "SO-8810", "Kitchen issue", "ASO Viewer"],
     ["p-itr-1153", "in", 3, 46.4, "PO-2472", "Office printer", "Khushal Bhatia.1"]
   ];
 
@@ -166,12 +172,13 @@ function seedState() {
       at: hoursAgo(hours),
       ref,
       note,
-      user
+      user,
+      userCode: MOVEMENT_USER_CODES[user] || ""
     };
   });
 
   return {
-    version: 2,
+    version: 3,
     products,
     movements,
     createdAt: new Date().toISOString()
@@ -181,7 +188,7 @@ function seedState() {
 function validState(value) {
   return Boolean(
     value &&
-    value.version === 2 &&
+    value.version === 3 &&
     Array.isArray(value.products) &&
     Array.isArray(value.movements)
   );

@@ -231,7 +231,8 @@ function submitProductForm(event) {
         at: now,
         ref: "OPENING",
         note: "Opening stock",
-        user: actorName()
+        user: actorName(),
+        userCode: actorCode()
       });
     }
     saveState();
@@ -467,7 +468,8 @@ function submitAdjustForm(event) {
     at: now,
     ref: movementRef,
     note,
-    user: actorName()
+    user: actorName(),
+    userCode: actorCode()
   });
   saveState();
   closeDialog(document.getElementById("adjust-dialog"));

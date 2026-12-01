@@ -422,12 +422,18 @@ function wireInventory() {
 /* Movements                                                          */
 /* ------------------------------------------------------------------ */
 
+function movementUserCode(movement) {
+  if (movement.userCode) return movement.userCode;
+  const account = listUsers().find((candidate) => candidate.name === movement.user);
+  return account ? account.username : "—";
+}
+
 function movementsFiltered() {
   const query = ui.movements.q.trim().toLowerCase();
   return [...state.movements]
     .filter((movement) => {
       const typeMatch = ui.movements.type === "all" || movement.type === ui.movements.type;
-      const queryMatch = !query || [movement.productName, movement.sku, movement.ref, movement.note, movement.user]
+      const queryMatch = !query || [movement.productName, movement.sku, movement.ref, movement.note, movement.user, movementUserCode(movement)]
         .join(" ").toLowerCase().includes(query);
       return typeMatch && queryMatch;
     })
@@ -478,7 +484,7 @@ function movementsTemplate() {
           <div class="inventory-toolbar">
             <div class="text-input">
               <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-              <input class="input" id="movements-search" type="search" placeholder="Search product, SKU, or reference" aria-label="Search movements" value="${esc(ui.movements.q)}" autocomplete="off" />
+              <input class="input" id="movements-search" type="search" placeholder="Search product, SKU, or user" aria-label="Search movements" value="${esc(ui.movements.q)}" autocomplete="off" />
             </div>
           </div>
         </div>
@@ -510,8 +516,8 @@ function movementsTableMarkup() {
           <th scope="col">When</th>
           <th scope="col">Product</th>
           <th scope="col">Type</th>
-          <th scope="col" class="num">Change</th>
-          <th scope="col">Reference</th>
+          <th scope="col" class="num">Quantity</th>
+          <th scope="col">User code</th>
           <th scope="col">Logged by</th>
         </tr>
       </thead>
@@ -532,7 +538,7 @@ function movementsTableMarkup() {
               </td>
               <td><span class="type-chip type-chip--${movement.type}"><svg class="icon" aria-hidden="true"><use href="#${movementIcon(movement.type)}"/></svg>${movementLabel(movement.type)}</span></td>
               <td class="num"><span class="change-label ${qtyClass(movement.type)}">${signedQty(qty, movement.type)}<small>${esc(movement.unit)}</small></span></td>
-              <td><span class="mono">${esc(movement.ref)}</span></td>
+              <td><span class="mono">${esc(movementUserCode(movement))}</span></td>
               <td><span class="user-label"><i aria-hidden="true">${esc(initials(movement.user))}</i>${esc(movement.user)}</span></td>
             </tr>`;
         }).join("")}
@@ -549,7 +555,7 @@ function mobileMovementsMarkup(movements) {
             <span class="movement-icon movement-icon--${movement.type}" aria-hidden="true"><svg class="icon"><use href="#${movementIcon(movement.type)}"/></svg></span>
             <span class="m-movement__id">
               <strong>${esc(movement.productName)}</strong>
-              <span class="mono">${esc(movement.sku)} · ${esc(movement.ref)}</span>
+              <span class="mono">${esc(movement.sku)} · ${esc(movementUserCode(movement))}</span>
             </span>
             <span class="m-movement__qty ${qtyClass(movement.type)}">${signedQty(movement.qty, movement.type)}<small>${esc(movement.unit)}</small></span>
           </div>
