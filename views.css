@@ -176,7 +176,7 @@ tr.is-flash td { animation: row-flash 1600ms ease; }
 
 /* ---------- Movements ---------- */
 .movement-summary {
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(3, 1fr);
   margin-bottom: 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -1154,9 +1154,7 @@ tr.is-flash td { animation: row-flash 1600ms ease; }
   .product-cell__name { max-width: 160px; }
   .table-foot { flex-wrap: wrap; padding: 10px 14px; gap: 6px; }
   .table-foot__right { gap: 8px; }
-  .movement-summary { grid-template-columns: 1fr 1fr; }
-  .movement-summary__cell:nth-child(2) { border-right: 0; }
-  .movement-summary__cell:nth-child(-n + 2) { border-bottom: 1px solid var(--line); }
+  .movement-summary { grid-template-columns: repeat(3, 1fr); }
   .movement-summary__cell { padding: 12px 15px; }
   .movement-summary__cell strong { font-size: 18px; }
   .supplier-card { padding: 15px; }

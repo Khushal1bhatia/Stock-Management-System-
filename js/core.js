@@ -5,11 +5,11 @@
    Data lives in localStorage. No network, no accounts.
 ------------------------------------------------------------------- */
 
-const STORAGE_KEY = "stockroom.state.v1";
+const STORAGE_KEY = "stockroom.state.v2";
 const LOCK_STORAGE_KEY = "stockroom.locks.v1";
 const THEME_STORAGE_KEY = "stockroom.theme.v1";
 const CENTRE_STORAGE_KEY = "stockroom.centres.v1";
-const CATEGORY_ORDER = ["Audio", "Workspace", "Accessories", "Lighting", "Storage"];
+const CATEGORY_ORDER = ["Electronics", "Audio", "Furniture", "Electrical", "Kitchen", "Housekeeping", "Office"];
 const SUPPLIER_DIRECTORY = {
   "Northwind Supply": { contact: "Dana Whitfield", email: "dana@northwindsupply.co", lead: 5, initials: "NS" },
   "Kestrel Trading": { contact: "Marco Lin", email: "marco@kestreltrading.com", lead: 7, initials: "KT" },
@@ -119,26 +119,18 @@ function plural(count, singular, pluralForm) {
   return Number(count) === 1 ? singular : (pluralForm || `${singular}s`);
 }
 
+/* Codes and names come from the Item Master catalogue. */
 const PRODUCT_SEEDS = [
-  { id: "p-aeris", name: "Aeris Wireless Headphones", sku: "AUD-4821", category: "Audio", supplier: "Northwind Supply", unit: "pcs", cost: 78, price: 129, stock: 124, reorder: 40 },
-  { id: "p-monitors", name: "Kestrel Studio Monitors", sku: "AUD-1904", category: "Audio", supplier: "Northwind Supply", unit: "pairs", cost: 146, price: 249, stock: 18, reorder: 20 },
-  { id: "p-nimbus", name: "Nimbus Bluetooth Speaker", sku: "AUD-7730", category: "Audio", supplier: "Kestrel Trading", unit: "pcs", cost: 42, price: 79, stock: 0, reorder: 15 },
-  { id: "p-meridian-lamp", name: "Meridian Desk Lamp", sku: "LGT-2210", category: "Lighting", supplier: "Harbor & Co.", unit: "pcs", cost: 34, price: 69, stock: 56, reorder: 20 },
-  { id: "p-halo-light", name: "Halo Task Light", sku: "LGT-3382", category: "Lighting", supplier: "Harbor & Co.", unit: "pcs", cost: 58, price: 119, stock: 9, reorder: 12 },
-  { id: "p-vale-chair", name: "Vale Ergonomic Chair", sku: "FUR-1108", category: "Workspace", supplier: "Meridian Wholesale", unit: "pcs", cost: 189, price: 349, stock: 23, reorder: 8 },
-  { id: "p-ridge-desk", name: "Ridge Standing Desk", sku: "FUR-2044", category: "Workspace", supplier: "Meridian Wholesale", unit: "pcs", cost: 310, price: 599, stock: 7, reorder: 5 },
-  { id: "p-fold-riser", name: "Fold Laptop Riser", sku: "WRK-5561", category: "Workspace", supplier: "Atlas Goods", unit: "pcs", cost: 18, price: 39, stock: 84, reorder: 30 },
-  { id: "p-loop-organizer", name: "Loop Cable Organizer", sku: "ACC-8820", category: "Accessories", supplier: "Atlas Goods", unit: "packs", cost: 4.5, price: 12, stock: 212, reorder: 60 },
-  { id: "p-arc-hub", name: "Arc USB-C Hub", sku: "ACC-4417", category: "Accessories", supplier: "Kestrel Trading", unit: "pcs", cost: 29, price: 59, stock: 31, reorder: 25 },
-  { id: "p-slate-sleeve", name: "Slate Laptop Sleeve 14\"", sku: "ACC-1290", category: "Accessories", supplier: "Atlas Goods", unit: "pcs", cost: 16, price: 35, stock: 0, reorder: 20 },
-  { id: "p-orbit-mouse", name: "Orbit Wireless Mouse", sku: "ACC-6673", category: "Accessories", supplier: "Kestrel Trading", unit: "pcs", cost: 21, price: 45, stock: 67, reorder: 25 },
-  { id: "p-stack-bin", name: "Stack Storage Bin", sku: "STO-3305", category: "Storage", supplier: "Harbor & Co.", unit: "boxes", cost: 9, price: 22, stock: 145, reorder: 50 },
-  { id: "p-archive-box", name: "Archive Document Box", sku: "STO-7742", category: "Storage", supplier: "Harbor & Co.", unit: "boxes", cost: 7, price: 16, stock: 12, reorder: 18 },
-  { id: "p-riff-mic", name: "Riff Podcast Microphone", sku: "AUD-5529", category: "Audio", supplier: "Northwind Supply", unit: "pcs", cost: 64, price: 119, stock: 26, reorder: 10 },
-  { id: "p-beacon-arm", name: "Beacon Monitor Arm", sku: "WRK-2081", category: "Workspace", supplier: "Meridian Wholesale", unit: "pcs", cost: 48, price: 95, stock: 4, reorder: 10 },
-  { id: "p-drift-board", name: "Drift Whiteboard 900", sku: "WRK-9940", category: "Workspace", supplier: "Atlas Goods", unit: "pcs", cost: 37, price: 79, stock: 19, reorder: 8 },
-  { id: "p-pulse-strip", name: "Pulse Power Strip", sku: "ACC-7712", category: "Accessories", supplier: "Kestrel Trading", unit: "pcs", cost: 14, price: 29, stock: 58, reorder: 20 },
-  { id: "p-kite-pad", name: "Kite Desk Pad", sku: "ACC-3048", category: "Accessories", supplier: "Atlas Goods", unit: "pcs", cost: 11, price: 26, stock: 73, reorder: 30 }
+  { id: "p-itr-0094", name: "55\" LED TV with Cardboard box", sku: "ITR-0094", category: "Electronics", supplier: "Northwind Supply", unit: "pcs", cost: 38000, price: 54999, stock: 12, reorder: 4 },
+  { id: "p-itr-0099", name: "AHUJA AMPLIFIER 80W", sku: "ITR-0099", category: "Audio", supplier: "Northwind Supply", unit: "pcs", cost: 7200, price: 11999, stock: 6, reorder: 8 },
+  { id: "p-itr-0357", name: "Chair (PVC)", sku: "ITR-0357", category: "Furniture", supplier: "Harbor & Co.", unit: "pcs", cost: 850, price: 1499, stock: 45, reorder: 20 },
+  { id: "p-itr-0359", name: "CHAIR CUSHIONED", sku: "ITR-0359", category: "Furniture", supplier: "Meridian Wholesale", unit: "pcs", cost: 1450, price: 2499, stock: 0, reorder: 15 },
+  { id: "p-itr-0335", name: "Ceiling Fan", sku: "ITR-0335", category: "Electrical", supplier: "Kestrel Trading", unit: "pcs", cost: 1600, price: 2499, stock: 9, reorder: 12 },
+  { id: "p-itr-0907", name: "Mattress", sku: "ITR-0907", category: "Furniture", supplier: "Meridian Wholesale", unit: "pcs", cost: 3200, price: 5499, stock: 18, reorder: 10 },
+  { id: "p-itr-0298", name: "Bucket (Aluminium/Plastic)", sku: "ITR-0298", category: "Housekeeping", supplier: "Atlas Goods", unit: "pcs", cost: 180, price: 349, stock: 120, reorder: 40 },
+  { id: "p-itr-0530", name: "Domestic LPG Cylinder with Stove", sku: "ITR-0530", category: "Kitchen", supplier: "Kestrel Trading", unit: "pcs", cost: 2200, price: 3499, stock: 5, reorder: 6 },
+  { id: "p-itr-0957", name: "Mixer Grinder", sku: "ITR-0957", category: "Kitchen", supplier: "Kestrel Trading", unit: "pcs", cost: 1800, price: 2999, stock: 0, reorder: 10 },
+  { id: "p-itr-1153", name: "Printer", sku: "ITR-1153", category: "Office", supplier: "Atlas Goods", unit: "pcs", cost: 8500, price: 12999, stock: 7, reorder: 4 }
 ];
 
 function seedState() {
@@ -149,34 +141,16 @@ function seedState() {
   }));
 
   const movementSeeds = [
-    ["p-aeris", "in", 60, 2.2, "PO-2481", "Weekly replenishment", "Khushal Bhatia.1"],
-    ["p-orbit-mouse", "out", -8, 3.5, "SO-8821", "Order #8821", "ASO"],
-    ["p-halo-light", "out", -3, 5.2, "SO-8820", "Order #8820", "Nina Patel"],
-    ["p-nimbus", "in", 24, 6.8, "PO-2479", "Supplier delivery", "Khushal Bhatia.1"],
-    ["p-meridian-lamp", "out", -6, 8.9, "SO-8817", "Order #8817", "ASO"],
-    ["p-loop-organizer", "in", 120, 21.5, "PO-2478", "Weekly replenishment", "Khushal Bhatia.1"],
-    ["p-archive-box", "out", -5, 25.8, "SO-8814", "Order #8814", "Nina Patel"],
-    ["p-slate-sleeve", "out", -6, 27.4, "SO-8813", "Order #8813", "ASO"],
-    ["p-ridge-desk", "in", 5, 30.2, "PO-2476", "Floor model return", "Khushal Bhatia.1"],
-    ["p-arc-hub", "out", -9, 32.9, "SO-8810", "Order #8810", "Nina Patel"],
-    ["p-nimbus", "out", -14, 46.4, "SO-8806", "Order #8806", "ASO"],
-    ["p-monitors", "adjust", -4, 48.6, "COUNT-118", "Cycle count correction", "Khushal Bhatia.1"],
-    ["p-stack-bin", "in", 80, 54.3, "PO-2472", "Bulk delivery", "Khushal Bhatia.1"],
-    ["p-vale-chair", "out", -2, 58.1, "SO-8802", "Order #8802", "Nina Patel"],
-    ["p-riff-mic", "in", 18, 69.9, "PO-2469", "Supplier delivery", "Khushal Bhatia.1"],
-    ["p-kite-pad", "out", -12, 72.6, "SO-8798", "Order #8798", "ASO"],
-    ["p-archive-box", "in", 30, 78.2, "PO-2467", "Monthly restock", "Khushal Bhatia.1"],
-    ["p-halo-light", "in", 12, 93.7, "PO-2463", "Supplier delivery", "Khushal Bhatia.1"],
-    ["p-fold-riser", "out", -18, 96.5, "SO-8793", "Order #8793", "Nina Patel"],
-    ["p-slate-sleeve", "out", -7, 101.8, "SO-8791", "Order #8791", "ASO"],
-    ["p-kite-pad", "out", -8, 117.9, "SO-8786", "Order #8786", "ASO"],
-    ["p-beacon-arm", "adjust", -2, 120.4, "COUNT-109", "Cycle count correction", "Nina Patel"],
-    ["p-pulse-strip", "out", -15, 126.1, "SO-8782", "Order #8782", "Nina Patel"],
-    ["p-meridian-lamp", "in", 24, 129.8, "PO-2451", "Supplier delivery", "Khushal Bhatia.1"],
-    ["p-aeris", "out", -10, 138.6, "SO-8779", "Order #8779", "ASO"],
-    ["p-monitors", "out", -6, 141.2, "SO-8778", "Order #8778", "Nina Patel"],
-    ["p-nimbus", "adjust", -1, 145.4, "COUNT-104", "Damaged unit write-off", "Khushal Bhatia.1"],
-    ["p-stack-bin", "out", -20, 149.7, "SO-8774", "Order #8774", "ASO"]
+    ["p-itr-0094", "in", 8, 2.2, "PO-2481", "LED TV delivery", "Khushal Bhatia.1"],
+    ["p-itr-0099", "out", -2, 3.5, "SO-8821", "Issued to audio team", "ASO"],
+    ["p-itr-0357", "out", -12, 5.2, "SO-8820", "Satsang seating", "Nina Patel"],
+    ["p-itr-0359", "in", 20, 6.8, "PO-2479", "Cushioned chair restock", "Khushal Bhatia.1"],
+    ["p-itr-0335", "out", -3, 8.9, "SO-8817", "Hall fan replacement", "ASO"],
+    ["p-itr-0907", "in", 15, 21.5, "PO-2478", "Mattress restock", "Khushal Bhatia.1"],
+    ["p-itr-0298", "out", -6, 25.8, "SO-8814", "Housekeeping issue", "Nina Patel"],
+    ["p-itr-0530", "in", 4, 30.2, "PO-2476", "Kitchen stove set", "Khushal Bhatia.1"],
+    ["p-itr-0957", "out", -1, 32.9, "SO-8810", "Kitchen issue", "Nina Patel"],
+    ["p-itr-1153", "in", 3, 46.4, "PO-2472", "Office printer", "Khushal Bhatia.1"]
   ];
 
   const movements = movementSeeds.map(([productId, type, qty, hours, ref, note, user], index) => {
@@ -197,7 +171,7 @@ function seedState() {
   });
 
   return {
-    version: 1,
+    version: 2,
     products,
     movements,
     createdAt: new Date().toISOString()
@@ -207,7 +181,7 @@ function seedState() {
 function validState(value) {
   return Boolean(
     value &&
-    value.version === 1 &&
+    value.version === 2 &&
     Array.isArray(value.products) &&
     Array.isArray(value.movements)
   );

@@ -438,8 +438,7 @@ function movementTypeCounts() {
   return {
     all: state.movements.length,
     in: state.movements.filter((movement) => movement.type === "in").length,
-    out: state.movements.filter((movement) => movement.type === "out").length,
-    adjust: state.movements.filter((movement) => movement.type === "adjust").length
+    out: state.movements.filter((movement) => movement.type === "out").length
   };
 }
 
@@ -451,8 +450,7 @@ function movementsTemplate() {
   const tabs = [
     { key: "all", label: "All", count: counts.all },
     { key: "in", label: "Received", count: counts.in },
-    { key: "out", label: "Dispatched", count: counts.out },
-    { key: "adjust", label: "Adjusted", count: counts.adjust }
+    { key: "out", label: "Dispatched", count: counts.out }
   ];
   return `
     <div class="view">
@@ -466,7 +464,6 @@ function movementsTemplate() {
       <section class="movement-summary" aria-label="Movement summary, last 7 days">
         <div class="movement-summary__cell"><span>Received</span><strong class="positive">+${num(flow.totalIn)}</strong><em>units in</em></div>
         <div class="movement-summary__cell"><span>Dispatched</span><strong>−${num(flow.totalOut)}</strong><em>units out</em></div>
-        <div class="movement-summary__cell"><span>Net change</span><strong class="${flow.net > 0 ? "positive" : flow.net < 0 ? "negative" : ""}">${flow.net > 0 ? "+" : flow.net < 0 ? "−" : ""}${num(Math.abs(flow.net))}</strong><em>units</em></div>
         <div class="movement-summary__cell"><span>Movements</span><strong>${weekCount}</strong><em>this week</em></div>
       </section>
 
@@ -2128,10 +2125,12 @@ function userRowMarkup(account) {
   const roleClass = USER_ROLE_CLASS[account.role] || "crud";
   const canTouch = canManageUser(account);
   const canDelete = canTouch && account.role !== "Superadmin" && currentUser.username !== account.username;
+  /* Admin can edit the superadmin, so don't label that row protected for admin. */
+  const showProtected = !(isAdminAccount() && account.role === "Superadmin");
   const actions = canTouch
     ? `<button class="catalogue-row-btn" type="button" data-action="change-user-password" data-user="${esc(account.username)}">Change Password</button>
        <button class="catalogue-row-btn" type="button" data-action="edit-user" data-user="${esc(account.username)}">Edit</button>
-       ${canDelete ? `<button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-user" data-user="${esc(account.username)}">Delete</button>` : `<span class="user-protected">Protected</span>`}`
+       ${canDelete ? `<button class="catalogue-row-btn catalogue-row-btn--danger" type="button" data-action="delete-user" data-user="${esc(account.username)}">Delete</button>` : showProtected ? `<span class="user-protected">Protected</span>` : ""}`
     : `<span class="user-protected">Protected</span>`;
   return `
     <tr data-user-row="${esc(account.username)}">
